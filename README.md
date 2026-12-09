@@ -1,0 +1,43 @@
+# DocGuard
+
+Primeira entrega executável de um SaaS de gestão documental para a ISL Digital. A landing está em `/`. A demonstração em `/demo` permite consultar uma carteira fictícia, filtrar por situação e buscar por nome ou categoria. A data de referência foi fixada em 08/12/2026 para que os exemplos conservem os mesmos estados.
+
+## Desenvolvimento
+
+Use Node.js 22 e pnpm 11.25.0.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm start
+```
+
+Abra http://localhost:3000. O endpoint `/api/health` confirma que o processo responde e não testa dependências externas. A demo não requer variáveis de ambiente.
+
+Consulte [PLAN.md](PLAN.md) para conhecer o escopo entregue e [a decisão sobre a demo](docs/adr/0001-demo-isolada.md) para a separação de dados.
+
+## Banco e autenticação
+
+O projeto Neon de desenvolvimento chama-se docguard-dev e contém o banco docguard. Configure as URLs em .env.local (ignorado pelo Git). DATABASE_URL usa a conexão com pool, DATABASE_URL_DIRECT usa a conexão direta. Use pnpm db:generate ao alterar o schema e pnpm db:migrate para aplicar as migrações versionadas ao ambiente selecionado. A migração inicial já foi aplicada ao banco de desenvolvimento e a demo continua independente do banco.
+
+Para habilitar o login por link, configure AUTH_SECRET, AUTH_URL, RESEND_API_KEY e EMAIL_FROM com um remetente habilitado no Resend. Para desenvolvimento, AUTH_URL deve corresponder à origem local em que você abre a aplicação. Um link verificado dá acesso a /workspace. A entrada abre o painel da empresa quando há um único vínculo elegível, oferece a escolha quando há vários e encaminha ao cadastro inicial quando ainda não há empresas. O cadastro abre diretamente o painel da empresa criada. As sessões são mantidas no PostgreSQL. As instruções de configuração seguem a integração Auth.js com Drizzle e Resend.
+
+O fluxo é destinado à validação de desenvolvimento. Foi validado um envio real pelo Resend a partir de acesso@isl.digital. O controle de requisições de login e a validação de MFA de administradores ainda precisam ser concluídos antes de exposição em produção.
+
+Os testes aplicam a migração em uma instância PostgreSQL embarcada (PGlite), sem credenciais externas. As tabelas e vínculos constam no [ADR de persistência](docs/adr/0002-persistencia-multiempresa.md).
+
+## Área da empresa
+
+Proprietários e administradores têm acesso ao inventário de metadados, vencimentos, calendário mensal, entidades, solicitações internas, contratos, relatórios CSV, auditoria e configurações de categorias e antecedência. Vencimentos usam a data civil e o fuso da organização. A exportação é autenticada e protege campos de texto contra interpretação de fórmulas.
+
+As listas exibem a ação Editar para documentos ativos, entidades, solicitações pendentes, contratos e categorias. Cada alteração é registrada na auditoria. Envio e versionamento de arquivos, lembretes automáticos, portal externo, anexos e automação de contratos, relatórios em PDF e permissões por unidade continuam no plano de implementação.
+
+## Deploy na Vercel
+
+O projeto docguard usa a raiz do repositório, o preset Next.js, Node.js 22 e pnpm 11.25.0 com lockfile congelado. Os comandos estão em vercel.json. A integração Git publica a partir do conteúdo versionado.
+
+Configure as variáveis por ambiente. Para habilitar o login num ambiente autenticado, use DATABASE_URL de um banco dedicado, AUTH_SECRET exclusivo, AUTH_URL com a origem HTTPS desse ambiente e o remetente e a chave Resend correspondentes. Execute pnpm db:migrate separadamente com a conexão direta do mesmo banco. A conexão direta de migração não é usada pelo runtime. A landing e a demo podem rodar sem as credenciais de autenticação.

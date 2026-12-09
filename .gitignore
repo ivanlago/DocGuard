@@ -1,0 +1,10 @@
+node_modules/
+.next/
+.pnpm-store/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+.env*
+!.env.example
+.vercel/

@@ -1,0 +1,141 @@
+import { sql } from "drizzle-orm";
+import { boolean, check, date, foreignKey, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+
+const timestamps = () => ({
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const memberRole = pgEnum("member_role", ["owner", "admin", "manager", "editor", "viewer", "external"]);
+
+export const users = pgTable("users", {
+  id: uuid().primaryKey().defaultRandom(),
+  email: text().notNull().unique(),
+  emailVerified: timestamp("email_verified", { withTimezone: true }),
+  name: text(),
+  image: text(),
+  ...timestamps(),
+});
+
+export const accounts = pgTable("accounts", {
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  type: text().notNull(),
+  provider: text().notNull(),
+  providerAccountId: text("provider_account_id").notNull(),
+  access_token: text(),
+  refresh_token: text(),
+  expires_at: integer(),
+  token_type: text(),
+  scope: text(),
+  id_token: text(),
+  session_state: text(),
+}, (table) => [primaryKey({ columns: [table.provider, table.providerAccountId] }), index("accounts_user_idx").on(table.userId)]);
+
+export const sessions = pgTable("sessions", {
+  sessionToken: text("session_token").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  expires: timestamp({ withTimezone: true }).notNull(),
+}, (table) => [index("sessions_user_idx").on(table.userId)]);
+
+export const verificationTokens = pgTable("verification_tokens", {
+  identifier: text().notNull(),
+  token: text().notNull(),
+  expires: timestamp({ withTimezone: true }).notNull(),
+}, (table) => [primaryKey({ columns: [table.identifier, table.token] })]);
+
+export const organizations = pgTable("organizations", {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull(),
+  country: text().notNull(),
+  timezone: text().notNull(),
+  currency: text().notNull(),
+  locale: text().notNull(),
+  expiryWindow: integer("expiry_window").default(30).notNull(),
+  ...timestamps(),
+}, (table) => [check("organizations_expiry_window_nonnegative", sql`${table.expiryWindow} >= 0`)]);
+
+export const memberships = pgTable("memberships", {
+  id: uuid().primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  role: memberRole().notNull(),
+  ...timestamps(),
+}, (table) => [
+  unique("memberships_organization_user_key").on(table.organizationId, table.userId),
+  index("memberships_user_idx").on(table.userId),
+]);
+
+export const categories = pgTable("categories", {
+  id: uuid().primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  name: text().notNull(),
+  requiresExpiry: boolean("requires_expiry").default(false).notNull(),
+  ...timestamps(),
+}, (table) => [
+  unique("categories_organization_id_key").on(table.organizationId, table.id),
+  unique("categories_organization_name_key").on(table.organizationId, table.name),
+]);
+
+export const documents = pgTable("documents", {
+  id: uuid().primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  categoryId: uuid("category_id"),
+  title: text().notNull(),
+  issuer: text(),
+  number: text(),
+  issueDate: date("issue_date"),
+  expiryDate: date("expiry_date"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  needsReview: boolean("needs_review").default(false).notNull(),
+  ...timestamps(),
+}, (table) => [
+  foreignKey({
+    name: "documents_category_same_organization_fk",
+    columns: [table.organizationId, table.categoryId],
+    foreignColumns: [categories.organizationId, categories.id],
+  }),
+  index("documents_organization_expiry_idx").on(table.organizationId, table.expiryDate),
+  check("documents_date_order", sql`${table.expiryDate} >= ${table.issueDate}`),
+]);
+
+export const entities = pgTable("entities", {
+  id: uuid().primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  name: text().notNull(),
+  kind: text().notNull(),
+  ...timestamps(),
+}, (table) => [unique("entities_org_name_kind").on(table.organizationId, table.name, table.kind)]);
+
+export const documentRequests = pgTable("document_requests", {
+  id: uuid().primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  title: text().notNull(),
+  recipient: text().notNull(),
+  dueDate: date("due_date").notNull(),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  ...timestamps(),
+}, (table) => [index("document_requests_org_due_idx").on(table.organizationId, table.dueDate)]);
+
+export const contracts = pgTable("contracts", {
+  id: uuid().primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  title: text().notNull(),
+  counterparty: text().notNull(),
+  startDate: date("start_date"),
+  endDate: date("end_date"),
+  noticeDays: integer("notice_days").notNull().default(30),
+  ...timestamps(),
+}, (table) => [
+  index("contracts_org_end_idx").on(table.organizationId, table.endDate),
+  check("contracts_date_order", sql`${table.endDate} >= ${table.startDate}`),
+  check("contracts_notice_nonnegative", sql`${table.noticeDays} >= 0`),
+]);
+
+export const auditEvents = pgTable("audit_events", {
+  id: uuid().primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  actorId: uuid("actor_id").notNull().references(() => users.id),
+  action: text().notNull(),
+  targetId: uuid("target_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [index("audit_events_org_created_idx").on(table.organizationId, table.createdAt)]);
