@@ -50,3 +50,5 @@
 - Projeto docguard conferido na equipe ivanlagos-projects, conectado ao repositório ivanlago/DocGuard. O último deploy encontrado usava main no commit 4691e5c.
 - Preset Next.js e Node.js 22 configurados. Instalação congelada e build com pnpm 11.25.0 registrados no painel e em vercel.json. As configurações de acesso existentes foram preservadas.
 - Os segredos locais continuam ignorados. Um deploy autenticado exige variáveis de ambiente voltadas ao banco e remetente daquele ambiente.
+
+- Domínio docguard.cloud vinculado ao deploy da Vercel. O DNS autoritativo continua no GoDaddy, com o registro A indicado no painel. DNS público resolveu e o endpoint HTTPS /api/health retornou 200 na Vercel com TLS validado.
