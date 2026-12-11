@@ -5,6 +5,7 @@ import { ZodError } from "zod";
 import { getDatabase } from "../../db/client";
 import { findCommercialPlan, registrationPath } from "../../domain/commercial-plans";
 import { createOrganization, listOrganizations } from "../../services/organizations";
+import { passkeyOrigin } from "../../services/passkey-config";
 import { logout, requireSession } from "./session";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +35,7 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
 
   const creating = nova === "1" || allOrganizations.length === 0;
   return <main className="wrap section"><div className="card access">
+    {passkeyOrigin() && <Link href="/passkeys">Gerenciar passkeys</Link>}
     {creating ? <>
       {organizations.length > 0 && <Link href="/workspace?empresas=1">← Minhas empresas</Link>}
       <h1>{organizations.length ? "Criar outra empresa" : "Cadastre sua empresa"}</h1>

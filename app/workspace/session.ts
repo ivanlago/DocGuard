@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth, authAvailable, signOut } from "../../auth";
+import { auth, authAvailable, sessionCookieName, signOut } from "../../auth";
 import { getDatabase } from "../../db/client";
 import { readMfaSession } from "../../services/mfa";
 import { registrationPath } from "../../domain/commercial-plans";
@@ -17,7 +17,7 @@ export async function readEmailSession() {
 
 export async function currentSessionToken() {
   const secure = new URL(process.env.AUTH_URL!).protocol === "https:";
-  return (await cookies()).get((secure ? "__Secure-" : "") + "authjs.session-token")?.value ?? "";
+  return (await cookies()).get(sessionCookieName(secure))?.value ?? "";
 }
 
 export async function verifiedWorkspaceSession(userId: string) {

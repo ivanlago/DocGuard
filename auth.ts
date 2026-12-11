@@ -31,6 +31,12 @@ const loginProvider = "resend";
 const signupProvider = "resend-cadastro";
 const accessEmail = z.email().max(254);
 
+export const sessionLifetime = 7 * 86400;
+
+export function sessionCookieName(secure: boolean) {
+  return (secure ? "__Secure-" : "") + "authjs.session-token";
+}
+
 export const { handlers, auth, signIn, signOut } = NextAuth((request) => {
   const secret = process.env.AUTH_SECRET;
   if (!secret || !authAvailable()) return { providers: [] };
@@ -84,7 +90,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth((request) => {
         return adapter.createUser!(user);
       },
     },
-    session: { strategy: "database", maxAge: 7 * 86400 },
+    session: { strategy: "database", maxAge: sessionLifetime },
     providers: [emailProvider(loginProvider), emailProvider(signupProvider)],
     pages: { signIn: "/login", verifyRequest: "/acesso", error: "/login" },
     callbacks: {

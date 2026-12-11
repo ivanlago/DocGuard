@@ -94,3 +94,11 @@
 - A configuração apresenta aplicativos de exemplo, QR Code gerado localmente, alternativa manual e campo de seis dígitos. Os códigos de emergência ficam em uma área separada, com instruções de armazenamento seguro.
 - A chave e os códigos pendentes podem ser substituídos antes da confirmação. A condição de atualização no banco impede substituir um autenticador já confirmado.
 - Lint, tipos, 15 testes e build em Node.js 22 passaram. O fluxo HTTP local confirmou QR privado, substituição da chave e ativação do segundo fator com um código de seis dígitos.
+- Publicado em docguard.cloud no commit a8bd693. O mesmo teste HTTP passou em produção com uma conta temporária, removida ao final. Nenhum e-mail foi enviado.
+
+## Login com passkeys
+
+- O painel permite cadastrar e remover passkeys depois da configuração inicial do autenticador. O login oferece acesso por passkey e mantém o fluxo por e-mail.
+- A migração `0004_passkeys` foi aplicada ao Neon de desenvolvimento. A ativação em produção depende da migração, das permissões do runtime e de `PASSKEYS_ENABLED=true`.
+- Lint, tipos e 18 testes passaram. Os testes da rota verificam origem, vínculo com a sessão, rejeição de credencial e consumo único do desafio.
+- O build em Node.js 22 passou. No Chrome com autenticador virtual, uma conta temporária no Neon de desenvolvimento cadastrou a passkey e voltou ao painel sem link de e-mail ou código. A conta foi removida ao final.

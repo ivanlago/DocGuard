@@ -36,6 +36,12 @@ Quando ativado, o segundo fator vale para toda a área autenticada, incluindo o 
 
 Os testes aplicam a migração em uma instância PostgreSQL embarcada (PGlite), sem credenciais externas. As tabelas e vínculos constam no [ADR de persistência](docs/adr/0002-persistencia-multiempresa.md).
 
+### Passkeys
+
+Depois da confirmação por e-mail e da configuração inicial do autenticador, abra **Passkeys** no painel para cadastrar a digital, o rosto ou o PIN do dispositivo. Nos próximos acessos, escolha **Entrar com passkey**. O link por e-mail seguido do autenticador ou de um código de recuperação continua disponível.
+
+Aplique a migração `0004_passkeys` e conceda `SELECT, INSERT, UPDATE, DELETE` sobre `public.passkey_credentials` e `SELECT, INSERT, DELETE` sobre `public.passkey_challenges` ao papel de runtime. Ative `PASSKEYS_ENABLED=true` com `MFA_REQUIRED=true`. Use a origem canônica em `AUTH_URL`. Passkeys cadastradas em um domínio de teste pertencem a esse domínio. Consulte o [ADR de passkeys](docs/adr/0003-passkeys.md).
+
 ## Área da empresa
 
 Proprietários e administradores têm acesso ao inventário de metadados, vencimentos, calendário mensal, entidades, solicitações internas, contratos, relatórios CSV, auditoria e configurações de categorias e antecedência. Vencimentos usam a data civil e o fuso da organização. A exportação é autenticada e protege campos de texto contra interpretação de fórmulas.

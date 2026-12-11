@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, date, foreignKey, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, date, foreignKey, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 const timestamps = () => ({
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -47,6 +47,22 @@ export const mfaCredentials = pgTable("mfa_credentials", {
   attemptCount: integer("attempt_count").notNull().default(0),
   attemptsExpireAt: timestamp("attempts_expire_at", { withTimezone: true }),
 });
+
+export const passkeyCredentials = pgTable("passkey_credentials", {
+  id: text().primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  publicKey: text("public_key").notNull(),
+  counter: bigint({ mode: "number" }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [index("passkey_credentials_user_idx").on(table.userId)]);
+
+export const passkeyChallenges = pgTable("passkey_challenges", {
+  id: text().primaryKey(),
+  purpose: text({ enum: ["registration", "authentication"] }).notNull(),
+  sessionTokenHash: text("session_token_hash"),
+  challenge: text().notNull(),
+  expires: timestamp({ withTimezone: true }).notNull(),
+}, (table) => [index("passkey_challenges_expires_idx").on(table.expires)]);
 
 export const verificationTokens = pgTable("verification_tokens", {
   identifier: text().notNull(),

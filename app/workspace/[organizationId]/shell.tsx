@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Building2, CalendarDays, ClipboardList, Clock3, FileBarChart, Files, Handshake, History, LayoutDashboard, LogOut, Settings, Users } from "lucide-react";
 import { logout } from "../session";
+import { passkeyOrigin } from "../../../services/passkey-config";
 
 export const sections = {
   documentos: { title: "Documentos", icon: Files },
@@ -33,7 +34,10 @@ export function Shell({ organization, section, children, managed = true }: {
     <div className="workspace-body">
       <header className="workspace-header">
         <Link href="/workspace?empresas=1"><Building2 size={17} /> Minhas empresas</Link>
-        <form action={logout}><button className="quiet-button" type="submit"><LogOut size={17} /> Sair</button></form>
+        <div className="workspace-actions">
+          {passkeyOrigin() && <Link href="/passkeys">Passkeys</Link>}
+          <form action={logout}><button className="quiet-button" type="submit"><LogOut size={17} /> Sair</button></form>
+        </div>
       </header>
       <main className="board">
         <div className="board-title"><div><p className="muted">{organization.name}</p><h1>{section ? sections[section].title : "Visão geral"}</h1></div></div>
