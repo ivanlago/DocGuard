@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Bell, CalendarCheck, Files, ShieldCheck } from "lucide-react";
+import { PublicHeader } from "./public/header";
 
 const features = [
   { icon: Files, title: "Documentos centralizados", text: "Reúna licenças, certificados e contratos em um inventário que sua equipe pode consultar." },
@@ -10,17 +11,16 @@ const features = [
 
 export default function Home() {
   return <>
-    <header className="site-header"><nav className="wrap nav" aria-label="Navegação principal">
-      <Link href="/" aria-label="DocGuard"><Image src="/brand/logo-dark.svg" width={150} height={42} alt="DocGuard" /></Link>
-      <div className="nav-links"><a href="#recursos">Recursos</a><a href="#como-funciona">Como funciona</a><a href="#segmentos">Segmentos</a><a href="#faq">FAQ</a></div>
-      <Link className="button" href="/login">Entrar <ArrowRight size={18} /></Link>
-    </nav></header>
+    <PublicHeader />
     <main>
       <section className="hero"><div className="wrap hero-grid">
         <div><p className="eyebrow"><ShieldCheck size={17} /> Gestão documental para empresas</p>
         <h1>Nunca mais perca um prazo importante.</h1>
         <p className="lead">Centralize documentos, acompanhe vencimentos e receba alertas antes que uma pendência se transforme em prejuízo.</p>
-        <Link className="button" href="/demo">Explorar painel <ArrowRight size={18} /></Link></div>
+        <div className="hero-actions">
+          <Link className="button" href="/precos">Conhecer planos <ArrowRight size={18} /></Link>
+          <Link className="hero-demo" href="/demo">Ver demonstração</Link>
+        </div></div>
         <Image className="hero-image" src="/images/hero.webp" width={720} height={480} alt="" priority />
       </div></section>
       <section className="wrap section" id="recursos"><h2>Documentos e prazos em um só lugar</h2>
@@ -32,7 +32,7 @@ export default function Home() {
       <section className="wrap section faq" id="faq"><h2>Perguntas frequentes</h2>
       <details><summary>Posso usar meus próprios documentos na demonstração?</summary><p>A demonstração usa exemplos fictícios e não aceita arquivos reais.</p></details>
       <details><summary>Como o painel define um vencimento próximo?</summary><p>Na demonstração, o painel considera os próximos 30 dias, incluindo os documentos que vencem hoje.</p></details></section>
-      <section className="strip section"><div className="wrap"><h2>Veja como sua equipe pode acompanhar os prazos</h2><Link className="button" href="/demo">Abrir demonstração <ArrowRight size={18} /></Link></div></section>
+      <section className="strip section"><div className="wrap"><h2>Comece a organizar os documentos da sua empresa</h2><Link className="button" href="/cadastro">Criar conta <ArrowRight size={18} /></Link></div></section>
     </main>
     <footer className="wrap footer">DocGuard · ISL Digital</footer>
   </>;

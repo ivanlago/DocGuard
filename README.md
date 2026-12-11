@@ -47,3 +47,7 @@ As listas exibem a ação Editar para documentos ativos, entidades, solicitaçõ
 O projeto docguard usa a raiz do repositório, o preset Next.js, Node.js 22 e pnpm 11.25.0 com lockfile congelado. Os comandos estão em vercel.json. A integração Git publica a partir do conteúdo versionado.
 
 Configure as variáveis por ambiente. Para habilitar o login num ambiente autenticado, use DATABASE_URL de um banco dedicado, AUTH_SECRET exclusivo, AUTH_URL com a origem HTTPS desse ambiente e o remetente e a chave Resend correspondentes. Execute pnpm db:migrate separadamente com a conexão direta do mesmo banco. A conexão direta de migração não é usada pelo runtime. A landing e a demo podem rodar sem as credenciais de autenticação.
+
+## Jornada pública e cadastro
+
+A landing oferece Planos, Criar conta e Entrar. A página /precos apresenta condições de referência e encaminha à página /cadastro com o plano de interesse selecionado. O cadastro confirma o e-mail e conduz à configuração do autenticador e da empresa. O login de usuários existentes permanece em /login. O plano selecionado informa o onboarding e não ativa uma assinatura. A cobrança ainda depende de integração com um provedor de pagamentos.

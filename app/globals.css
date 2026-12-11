@@ -131,3 +131,25 @@ tbody th{font-weight:550}
 .calendar-empty{margin-top:12px}
 .record-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .module-form>.record-actions{margin-top:14px}
+
+.public-nav-actions,.hero-actions{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.public-nav-link:hover,.hero-demo:hover{text-decoration:underline}
+.hero-demo{color:#fff;padding:8px 0}
+.pricing-heading{max-width:700px;margin:0 auto 32px;text-align:center}
+.pricing-heading h1{font-size:clamp(2.15rem,5vw,3.5rem);margin:0 0 14px}
+.pricing-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.plan-card{padding:24px;display:flex;align-items:flex-start;flex-direction:column}
+.plan-card h2{font-size:1.5rem}
+.plan-price{font-size:1.85rem;font-weight:750;color:var(--ink)}
+.plan-price span{font-size:.9rem;font-weight:500;color:var(--muted)}
+.plan-card ul{margin:0 0 22px;padding:0;list-style:none}
+.plan-card li{display:flex;align-items:center;gap:8px;margin:5px 0}
+.plan-card li svg{color:var(--teal);flex:none}
+.plan-card .button{margin-top:auto}
+.pricing-note{margin:16px 0 24px}
+.enterprise-plan{flex-direction:row;justify-content:space-between;align-items:center;gap:16px}
+.enterprise-plan p{margin-bottom:0}
+.access-plan{background:#ecfdf8;color:#134e4a;border-radius:8px;padding:10px 12px}
+.access-switch{margin:22px 0 0}
+@media (max-width:900px){.site-header .nav-links{display:none}}
+@media (max-width:767px){.pricing-grid{grid-template-columns:1fr}.public-nav-actions{gap:8px}.public-nav-actions .button{font-size:.875rem;padding:8px 10px}.public-nav-link{font-size:.875rem}.site-header .nav{gap:8px}.site-header img{width:clamp(95px,29vw,150px);height:auto}.enterprise-plan{align-items:flex-start;flex-direction:column}}

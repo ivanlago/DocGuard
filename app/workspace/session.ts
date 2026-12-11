@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { auth, authAvailable, signOut } from "../../auth";
 import { getDatabase } from "../../db/client";
 import { readMfaSession } from "../../services/mfa";
+import { registrationPath } from "../../domain/commercial-plans";
 
 export function mfaRequired() {
   return process.env.MFA_REQUIRED === "true";
@@ -25,10 +26,10 @@ export async function verifiedWorkspaceSession(userId: string) {
   return token !== "" && readMfaSession(getDatabase(), userId, token);
 }
 
-export async function requireSession() {
+export async function requireSession(planId?: string) {
   const session = await readEmailSession();
   if (!session) redirect("/login");
-  if (!(await verifiedWorkspaceSession(session.user.id))) redirect("/mfa");
+  if (!(await verifiedWorkspaceSession(session.user.id))) redirect(registrationPath("/mfa", planId));
   return session;
 }
 

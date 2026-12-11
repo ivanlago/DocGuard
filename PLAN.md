@@ -74,3 +74,10 @@
 - Lint, checagem de tipos, 15 testes e build passaram. O teste HTTP com MFA habilitado no Neon de desenvolvimento confirmou que a sessão de e-mail é redirecionada ao segundo fator, o CSV retorna 403 antes da confirmação, o código do autenticador libera o painel e a API de sessão omite o token.
 - Migração 0003_workspace_mfa aplicada a docguard_prod. A Vercel recebeu MFA_ENCRYPTION_KEY e MFA_REQUIRED=true para Production. O papel de runtime pode ler e gravar a matrícula, sem poder excluí-la.
 - MFA obrigatório ativo em produção no commit 433f02a. O teste HTTP em docguard.cloud confirmou redirecionamento ao segundo fator, CSV bloqueado, matrícula e acesso após um TOTP válido. A sessão verificada foi encontrada no Neon e os registros temporários foram removidos. O deploy inicial rejeitou uma quebra de linha no segredo; a correção normaliza somente as extremidades antes de validar o formato.
+
+## Jornada pública de cadastro
+
+- Landing com acesso a Planos, Criar conta, Entrar e à demonstração.
+- Preços e limites de referência centralizados no catálogo comercial. A escolha de um plano acompanha o cadastro por link, a verificação do segundo fator e a tela inicial de empresa.
+- Checkout, ativação de assinatura e cobrança permanecem pendentes. O cadastro funciona sem solicitar cartão.
+- Lint, tipos, 15 testes e build passaram. Em teste HTTP local, Planos → Criar conta → confirmação de e-mail → MFA → cadastro da empresa preservou o plano Pro. O envio foi interceptado para não acionar o Resend.
