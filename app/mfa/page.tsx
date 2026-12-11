@@ -10,7 +10,7 @@ async function context() {
   const session = await readEmailSession();
   if (!session) redirect("/login");
   if (!mfaRequired() || await verifiedWorkspaceSession(session.user.id)) redirect("/workspace");
-  const secret = process.env.MFA_ENCRYPTION_KEY;
+  const secret = process.env.MFA_ENCRYPTION_KEY?.trim();
   if (!secret || !/^[A-Za-z0-9_-]{43}$/.test(secret)) {
     throw new Error("MFA_ENCRYPTION_KEY deve conter 32 bytes em base64url.");
   }
