@@ -50,7 +50,7 @@ function AuthenticatorApps() {
 async function Enrollment({ setup, label, planId }: {
   setup: { secret: string; recoveryCodes: string[] }; label: string; planId?: string;
 }) {
-  const qr = await toDataURL(new TOTP({ secret: setup.secret, issuer: "DocGuard", label }).toString(),
+  const qr = await toDataURL(new TOTP({ secret: setup.secret, issuer: "Expirion", label }).toString(),
     { width: 240, margin: 3, errorCorrectionLevel: "M" });
   const codes = setup.recoveryCodes.map((code) => code.match(/.{4}/g)?.join("-") ?? code);
 
@@ -58,10 +58,10 @@ async function Enrollment({ setup, label, planId }: {
     <section className="mfa-step" aria-labelledby="mfa-app">
       <h2 id="mfa-app">1. Abra um aplicativo autenticador</h2>
       <p>Use um app como <AuthenticatorApps />. Nele, toque em adicionar uma conta e escolha escanear um QR Code.</p>
-      <Image className="mfa-qr" src={qr} alt="QR Code para adicionar o DocGuard ao aplicativo autenticador" width={240} height={240} unoptimized />
+      <Image className="mfa-qr" src={qr} alt="QR Code para adicionar a conta Expirion ao aplicativo autenticador" width={240} height={240} unoptimized />
       <details className="mfa-details">
         <summary>Estou no mesmo celular ou não consigo escanear</summary>
-        <p>No autenticador, escolha inserir a chave manualmente. Use DocGuard como nome da conta e, se o aplicativo perguntar, selecione código baseado em tempo.</p>
+        <p>No autenticador, escolha inserir a chave manualmente. Use Expirion como nome da conta e, se o aplicativo perguntar, selecione código baseado em tempo.</p>
         <p><code className="break-all">{setup.secret}</code></p>
         <CopyButton value={setup.secret} label="Copiar chave de configuração" />
       </details>
@@ -99,7 +99,7 @@ export default async function Mfa({ searchParams }: { searchParams: Promise<{ re
         {!setup.confirmed && <h2 id="mfa-confirm">3. Confirme com o código do aplicativo</h2>}
         <p id={setup.confirmed ? "mfa-confirm" : undefined}>{recovery
           ? "Digite um dos códigos de emergência que você guardou na configuração."
-          : "Abra a conta DocGuard no autenticador e digite os seis dígitos que aparecem agora."}</p>
+          : "Abra a conta Expirion no autenticador (DocGuard, se cadastrada antes da mudança) e digite os seis dígitos que aparecem agora."}</p>
         {resultado === "nova-chave" && <p role="status">Nova chave gerada. Escaneie o novo QR Code e guarde os novos códigos.</p>}
         {resultado && resultado !== "nova-chave" && <p role="alert">{resultado === "limite"
           ? "Limite de tentativas atingido. Aguarde até 15 minutos." : "Código inválido ou já usado. Confira e tente novamente."}</p>}

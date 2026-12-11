@@ -36,7 +36,7 @@ export function AccessForm({ mode, planId, error }: {
   const plan = findCommercialPlan(planId);
   return <main className="wrap section"><div className="card access">
     <Link href={signup && plan ? "/precos" : "/"}>← {signup && plan ? "Ver planos" : "Página inicial"}</Link>
-    <h1>{signup ? "Crie sua conta no DocGuard" : "Entrar no DocGuard"}</h1>
+    <h1>{signup ? "Crie sua conta no Expirion" : "Entrar no Expirion"}</h1>
     {signup && <p>Confirme seu e-mail, configure o autenticador e cadastre sua empresa.</p>}
     {signup && plan && <p className="access-plan">Plano de interesse <strong>{plan.name}</strong>. O cadastro não gera cobrança.</p>}
     {authAvailable() ? <>

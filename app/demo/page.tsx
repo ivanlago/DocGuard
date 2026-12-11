@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { Brand } from "../public/brand";
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, CircleAlert, FileCheck, Files, LayoutDashboard, Search } from "lucide-react";
 import { daysBetween, documentStatus } from "../../domain/document-status";
@@ -50,7 +50,7 @@ export default async function Demo({ searchParams }: { searchParams: Promise<{ q
   const maximumMonthlyTotal = Math.max(1, ...monthlyTotals.map(({ total }) => total));
 
   return <div className="workspace">
-    <aside className="sidebar"><Link href="/" aria-label="DocGuard"><Image src="/brand/logo-dark.svg" width={155} height={42} alt="DocGuard" /></Link>
+    <aside className="sidebar"><Brand href="/" />
       <nav aria-label="Menu da demonstração"><Link href="/demo"><LayoutDashboard size={19} /> Visão geral</Link><Link href="/demo#documentos"><Files size={19} /> Documentos</Link><Link href="/demo?status=upcoming#documentos"><CalendarDays size={19} /> Vencimentos</Link></nav>
       <div className="sidebar-company"><b>Empresa exemplo</b><small>Ambiente de demonstração</small></div>
     </aside>

@@ -15,7 +15,7 @@ export default function Home() {
     <main>
       <section className="hero"><div className="wrap hero-grid">
         <div><p className="eyebrow"><ShieldCheck size={17} /> Gestão documental para empresas</p>
-        <h1>Nunca mais perca um prazo importante.</h1>
+        <h1>Antecipe-se a cada vencimento.</h1>
         <p className="lead">Centralize documentos, acompanhe vencimentos e receba alertas antes que uma pendência se transforme em prejuízo.</p>
         <div className="hero-actions">
           <Link className="button" href="/precos">Conhecer planos <ArrowRight size={18} /></Link>
@@ -34,6 +34,6 @@ export default function Home() {
       <details><summary>Como o painel define um vencimento próximo?</summary><p>Na demonstração, o painel considera os próximos 30 dias, incluindo os documentos que vencem hoje.</p></details></section>
       <section className="strip section"><div className="wrap"><h2>Comece a organizar os documentos da sua empresa</h2><Link className="button" href="/cadastro">Criar conta <ArrowRight size={18} /></Link></div></section>
     </main>
-    <footer className="wrap footer">DocGuard · ISL Digital</footer>
+    <footer className="wrap footer">Expirion · ISL Digital</footer>
   </>;
 }

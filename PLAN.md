@@ -102,3 +102,11 @@
 - A migração `0004_passkeys` foi aplicada ao Neon de desenvolvimento. A ativação em produção depende da migração, das permissões do runtime e de `PASSKEYS_ENABLED=true`.
 - Lint, tipos e 18 testes passaram. Os testes da rota verificam origem, vínculo com a sessão, rejeição de credencial e consumo único do desafio.
 - O build em Node.js 22 passou. No Chrome com autenticador virtual, uma conta temporária no Neon de desenvolvimento cadastrou a passkey e voltou ao painel sem link de e-mail ou código. A conta foi removida ao final.
+- A migração foi aplicada em `docguard_prod` e as permissões do runtime foram conferidas. A Vercel republicou `aa224b6` com `PASSKEYS_ENABLED=true`. O teste no Chrome com autenticador virtual confirmou o cadastro e o login no domínio de produção. A conta temporária foi removida e nenhum e-mail foi enviado.
+
+## Identidade Expirion
+
+- O aplicativo usa o nome Expirion, o ícone do guia visual e a nova marca nos pontos de entrada, no painel, nas mensagens de acesso e no cadastro de fatores. Os identificadores criptográficos do MFA permanecem compatíveis com os dados existentes.
+- O domínio `expirion.cloud` está vinculado ao projeto Vercel. O recibo da GoDaddy confirma a compra, mas o portfólio ainda não disponibiliza a zona para edição e a consulta ao registro público retorna 404. A origem de autenticação permanece em `docguard.cloud` até a configuração de DNS e HTTPS.
+- Após a troca de origem, entrar por e-mail e autenticador ou código de recuperação e cadastrar uma nova passkey no novo domínio. Passkeys do domínio anterior não podem ser transportadas para o novo.
+- Lint, 18 testes e build em Node.js 22 passaram.

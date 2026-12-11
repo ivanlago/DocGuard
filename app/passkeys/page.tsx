@@ -31,7 +31,7 @@ export default async function Passkeys({ searchParams }: { searchParams: Promise
     .from(passkeyCredentials).where(eq(passkeyCredentials.userId, user.id)).orderBy(desc(passkeyCredentials.createdAt));
   const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
   return <main className="wrap section"><div className="card access">
-    <Link href="/workspace">← Voltar ao DocGuard</Link>
+    <Link href="/workspace">← Voltar ao Expirion</Link>
     <h1>Passkeys</h1>
     <p>Cadastre uma passkey para entrar usando a digital, o rosto ou o PIN do seu dispositivo.</p>
     {criada === "1" && <p role="status">Passkey cadastrada. Ela já pode ser usada na tela de login.</p>}

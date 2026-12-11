@@ -50,8 +50,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth((request) => {
   });
   function emailProvider(id: string) {
     const signup = id === signupProvider;
-    const label = signup ? "Confirmar cadastro" : "Entrar no DocGuard";
-    const subject = signup ? "Confirme seu cadastro no DocGuard" : "Seu link de acesso ao DocGuard";
+    const label = signup ? "Confirmar cadastro" : "Entrar no Expirion";
+    const subject = signup ? "Confirme seu cadastro no Expirion" : "Seu link de acesso ao Expirion";
     const intro = signup ? "Confirme seu e-mail para continuar o cadastro." : "Abra o link para continuar o acesso à sua conta.";
     const expiry = "O link é de uso único e expira em 15 minutos.";
     const footer = "Se você não solicitou este e-mail, pode ignorá-lo.";

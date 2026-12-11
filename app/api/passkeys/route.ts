@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
     if (previous) await consumeChallenge(previous, purpose, token);
     const optionsJSON = session?.user.email
       ? await generateRegistrationOptions({
-          rpName: "DocGuard", rpID, userName: session.user.email,
+          rpName: "Expirion", rpID, userName: session.user.email,
           userID: new Uint8Array(userHandle(session.user.id)),
           attestationType: "none",
           authenticatorSelection: { residentKey: "required", userVerification: "required" },

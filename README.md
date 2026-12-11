@@ -1,4 +1,4 @@
-# DocGuard
+# Expirion
 
 Primeira entrega executável de um SaaS de gestão documental para a ISL Digital. A landing está em `/`. A demonstração em `/demo` permite consultar uma carteira fictícia, filtrar por situação e buscar por nome ou categoria. A data de referência foi fixada em 08/12/2026 para que os exemplos conservem os mesmos estados.
 
@@ -64,6 +64,6 @@ A rota /login envia links apenas para contas com e-mail verificado. Endereços n
 
 ## Orientação na configuração do MFA
 
-O QR Code é gerado pelo DocGuard dentro da tela autenticada. Use um aplicativo como Google Authenticator ou Microsoft Authenticator. A chave manual fica disponível para quem está usando o mesmo celular. Para concluir, digite o código de seis dígitos exibido pelo app. Os oito códigos de emergência ficam em uma seção separada, para uso único quando o autenticador estiver indisponível.
+O QR Code é gerado pelo Expirion dentro da tela autenticada. Use um aplicativo como Google Authenticator ou Microsoft Authenticator. A chave manual fica disponível para quem está usando o mesmo celular. Para concluir, digite o código de seis dígitos exibido pelo app. Os oito códigos de emergência ficam em uma seção separada, para uso único quando o autenticador estiver indisponível.
 
 Enquanto a configuração não foi confirmada, a opção Gerar nova chave invalida a chave e os códigos de recuperação mostrados anteriormente. A operação não altera configurações de MFA já confirmadas.

@@ -5,7 +5,7 @@ import { PublicHeader } from "../public/header";
 
 export const metadata = {
   title: "Planos e contratação",
-  description: "Compare os planos previstos para o DocGuard e comece o cadastro da sua empresa.",
+  description: "Compare os planos previstos para o Expirion e comece o cadastro da sua empresa.",
 };
 
 export default function Pricing() {
@@ -13,7 +13,7 @@ export default function Pricing() {
     <PublicHeader />
     <main className="wrap section pricing">
       <div className="pricing-heading">
-        <h1>Planos do DocGuard</h1>
+        <h1>Planos do Expirion</h1>
         <p className="muted">Compare as condições previstas. Você pode criar sua conta sem cartão ou cobrança.</p>
       </div>
       <div className="pricing-grid">
@@ -34,6 +34,6 @@ export default function Pricing() {
         <a className="quiet-button" href="https://isl.digital/">Falar com a ISL Digital</a>
       </section>
     </main>
-    <footer className="wrap footer">DocGuard · ISL Digital</footer>
+    <footer className="wrap footer">Expirion · ISL Digital</footer>
   </>;
 }

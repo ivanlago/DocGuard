@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { Brand } from "../../public/brand";
 import Link from "next/link";
 import { Building2, CalendarDays, ClipboardList, Clock3, FileBarChart, Files, Handshake, History, LayoutDashboard, LogOut, Settings, Users } from "lucide-react";
 import { logout } from "../session";
@@ -23,7 +23,7 @@ export function Shell({ organization, section, children, managed = true }: {
   const base = "/workspace/" + organization.id;
   return <div className="workspace managed-workspace">
     <aside className="sidebar">
-      <Link href={base} aria-label="DocGuard"><Image src="/brand/logo-dark.svg" width={155} height={42} alt="DocGuard" /></Link>
+      <Brand href={base} />
       <nav aria-label="Área da empresa">
         <Link href={base} aria-current={!section ? "page" : undefined}><LayoutDashboard size={19} /> Visão geral</Link>
         {managed && Object.entries(sections).map(([slug, { title, icon: Icon }]) =>
