@@ -81,3 +81,10 @@
 - Preços e limites de referência centralizados no catálogo comercial. A escolha de um plano acompanha o cadastro por link, a verificação do segundo fator e a tela inicial de empresa.
 - Checkout, ativação de assinatura e cobrança permanecem pendentes. O cadastro funciona sem solicitar cartão.
 - Lint, tipos, 15 testes e build passaram. Em teste HTTP local, Planos → Criar conta → confirmação de e-mail → MFA → cadastro da empresa preservou o plano Pro. O envio foi interceptado para não acionar o Resend.
+
+## Correção do login e cadastro
+
+- Login e cadastro ganharam provedores por e-mail separados, com verificação de elegibilidade no servidor, inclusive na API de autenticação.
+- Somente o callback de cadastro pode criar usuário. Links antigos emitidos antes da separação precisam ser solicitados novamente após a publicação.
+- Configuração de MFA e contas já existentes foram preservadas. As mensagens de e-mail agora usam português do Brasil.
+- Validação HTTP local com Neon: endereço desconhecido em Entrar não gerou token nem disparou envio; o cadastro confirmou a conta, o link de cadastro falhou no callback de login e a conta verificada entrou normalmente. Build final em Node.js 22. O Resend foi interceptado no teste, sem mensagens externas.

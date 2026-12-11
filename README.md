@@ -51,3 +51,7 @@ Configure as variáveis por ambiente. Para habilitar o login num ambiente autent
 ## Jornada pública e cadastro
 
 A landing oferece Planos, Criar conta e Entrar. A página /precos apresenta condições de referência e encaminha à página /cadastro com o plano de interesse selecionado. O cadastro confirma o e-mail e conduz à configuração do autenticador e da empresa. O login de usuários existentes permanece em /login. O plano selecionado informa o onboarding e não ativa uma assinatura. A cobrança ainda depende de integração com um provedor de pagamentos.
+
+## Separação entre login e cadastro
+
+A rota /login envia links apenas para contas com e-mail verificado. Endereços novos começam em /cadastro e só ganham uma conta quando confirmam o link de cadastro. Os links de entrada e de cadastro são vinculados a fluxos distintos. A confirmação do pedido usa a mesma mensagem para endereços elegíveis e inelegíveis.

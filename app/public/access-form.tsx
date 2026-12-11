@@ -17,7 +17,7 @@ async function requestAccess(mode: "login" | "cadastro", planId: string | undefi
   const email = emailSchema.safeParse(typeof raw === "string" ? raw.trim().toLowerCase() : raw);
   if (!email.success) redirect(onError("invalid"));
   try {
-    await signIn("resend", {
+    await signIn(mode === "cadastro" ? "resend-cadastro" : "resend", {
       email: email.data,
       redirectTo: mode === "cadastro" ? registrationPath("/workspace", planId) : "/workspace",
     });
