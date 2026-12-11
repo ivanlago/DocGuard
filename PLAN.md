@@ -64,3 +64,4 @@
 
 - O banco docguard_prod foi criado no projeto Neon existente sem copiar dados de desenvolvimento. As três migrações foram aplicadas. O papel docguard_prod_runtime tem permissões sobre as tabelas da aplicação, sem DDL, sem exclusão de auditoria e sem leitura de documentos ou empresas de desenvolvimento.
 - A conexão com pool, o segredo de sessão e a chave Resend exclusiva de envio de isl.digital foram configurados em Production na Vercel. A conexão de migração permanece fora do runtime.
+- Vercel publicou o commit 7870ef4 em docguard.cloud. Health retornou HTTP 200. Um link de teste foi entregue pelo Resend, apareceu no spam do Gmail e abriu o workspace; a sessão verificada foi encontrada em docguard_prod. O arquivo temporário de credencial foi removido.
