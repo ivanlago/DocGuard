@@ -1,3 +1,4 @@
+import { EmailRateLimited, reserveLoginEmail } from "../services/auth-email-limit";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -101,5 +102,14 @@ describe("persistência multiempresa", () => {
     ]);
     const audit = await readAudit(db, first.id);
     expect(audit.map(({ action }) => action)).toContain("document.updated");
+  });
+  it("limita envios concorrentes ao mesmo destinatário e permite outro endereço", async () => {
+    const result = await Promise.allSettled(Array.from({ length: 5 }, (_, index) =>
+      reserveLoginEmail(db, index % 2 ? "  pessoa@EXAMPLE.test " : "pessoa@example.test", "segredo-de-teste")));
+    expect(result.filter(({ status }) => status === "fulfilled")).toHaveLength(3);
+    for (const attempt of result) {
+      if (attempt.status === "rejected") expect(attempt.reason).toBeInstanceOf(EmailRateLimited);
+    }
+    await expect(reserveLoginEmail(db, "outra@example.test", "segredo-de-teste")).resolves.toBeUndefined();
   });
 });

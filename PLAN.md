@@ -52,3 +52,15 @@
 - Os segredos locais continuam ignorados. Um deploy autenticado exige variáveis de ambiente voltadas ao banco e remetente daquele ambiente.
 
 - Domínio docguard.cloud vinculado ao deploy da Vercel. O DNS autoritativo continua no GoDaddy, com o registro A indicado no painel. DNS público resolveu e o endpoint HTTPS /api/health retornou 200 na Vercel com TLS validado.
+
+## Preparação de produção
+
+- O projeto Neon docguard-dev foi conferido no Chrome. A migração aditiva 0002_auth_email_limits foi aplicada ao banco existente, e a conexão com pool confirmou a tabela e três migrações registradas.
+- A geração de links usa limites de três pedidos por destinatário e 60 por instalação a cada janela de 15 minutos. O teste de concorrência passou com 14 testes no total. Lint, checagem de tipos e build em Node.js 22 passaram.
+- Production na Vercel recebeu AUTH_URL, EMAIL_FROM e um AUTH_SECRET exclusivo. A decisão do banco a usar em produção e a chave de envio exclusiva ainda precisam ser confirmadas antes de habilitar o login público.
+- Landing e demo públicas verificadas no Chrome nos viewports de 360, 768, 1024 e 1440 px. As duas apresentaram um H1 e nenhuma rolagem horizontal da página. Auditoria axe e área autenticada ainda não foram validadas nessas larguras.
+
+## Ativação do login de produção
+
+- O banco docguard_prod foi criado no projeto Neon existente sem copiar dados de desenvolvimento. As três migrações foram aplicadas. O papel docguard_prod_runtime tem permissões sobre as tabelas da aplicação, sem DDL, sem exclusão de auditoria e sem leitura de documentos ou empresas de desenvolvimento.
+- A conexão com pool, o segredo de sessão e a chave Resend exclusiva de envio de isl.digital foram configurados em Production na Vercel. A conexão de migração permanece fora do runtime.

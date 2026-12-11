@@ -139,3 +139,9 @@ export const auditEvents = pgTable("audit_events", {
   targetId: uuid("target_id").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [index("audit_events_org_created_idx").on(table.organizationId, table.createdAt)]);
+
+export const authEmailLimits = pgTable("auth_email_limits", {
+  key: text().primaryKey(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  count: integer().notNull(),
+}, (table) => [index("auth_email_limits_expires_idx").on(table.expiresAt)]);

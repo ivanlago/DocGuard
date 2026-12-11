@@ -15,6 +15,13 @@
       "when": 1796774893636,
       "tag": "0001_workspace_modules",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796947229804,
+      "tag": "0002_auth_email_limits",
+      "breakpoints": true
     }
   ]
 }

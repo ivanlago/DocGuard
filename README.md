@@ -26,7 +26,7 @@ O projeto Neon de desenvolvimento chama-se docguard-dev e contém o banco docgua
 
 Para habilitar o login por link, configure AUTH_SECRET, AUTH_URL, RESEND_API_KEY e EMAIL_FROM com um remetente habilitado no Resend. Para desenvolvimento, AUTH_URL deve corresponder à origem local em que você abre a aplicação. Um link verificado dá acesso a /workspace. A entrada abre o painel da empresa quando há um único vínculo elegível, oferece a escolha quando há vários e encaminha ao cadastro inicial quando ainda não há empresas. O cadastro abre diretamente o painel da empresa criada. As sessões são mantidas no PostgreSQL. As instruções de configuração seguem a integração Auth.js com Drizzle e Resend.
 
-O fluxo é destinado à validação de desenvolvimento. Foi validado um envio real pelo Resend a partir de acesso@isl.digital. O controle de requisições de login e a validação de MFA de administradores ainda precisam ser concluídos antes de exposição em produção.
+Foi validado um envio real pelo Resend em desenvolvimento, a partir de acesso@isl.digital. A aplicação limita os links a três por endereço e 60 no total por janela de 15 minutos, com controle compartilhado no PostgreSQL. O limite por endereço usa HMAC e não armazena o e-mail na tabela de controle. A validação de MFA de administradores segue pendente.
 
 Os testes aplicam a migração em uma instância PostgreSQL embarcada (PGlite), sem credenciais externas. As tabelas e vínculos constam no [ADR de persistência](docs/adr/0002-persistencia-multiempresa.md).
 

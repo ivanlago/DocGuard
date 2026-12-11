@@ -4,6 +4,7 @@ import Resend from "next-auth/providers/resend";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import { getDatabase } from "./db/client";
 import { accounts, sessions, users, verificationTokens } from "./db/schema";
+import { reserveLoginEmail } from "./services/auth-email-limit";
 
 declare module "next-auth" {
   interface Session {
@@ -25,23 +26,30 @@ export function authAvailable(): boolean {
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth(() => {
-  if (!authAvailable()) return { providers: [] };
+  const secret = process.env.AUTH_SECRET;
+  if (!secret || !authAvailable()) return { providers: [] };
+  const database = getDatabase();
+  const resend = Resend({
+    apiKey: process.env.RESEND_API_KEY,
+    from: process.env.EMAIL_FROM,
+    maxAge: 15 * 60,
+  });
 
   return {
-    adapter: DrizzleAdapter(getDatabase(), {
+    adapter: DrizzleAdapter(database, {
       accountsTable: accounts,
       sessionsTable: sessions,
       usersTable: users,
       verificationTokensTable: verificationTokens,
     }),
     session: { strategy: "database", maxAge: 7 * 86400 },
-    providers: [
-      Resend({
-        apiKey: process.env.RESEND_API_KEY,
-        from: process.env.EMAIL_FROM,
-        maxAge: 15 * 60,
-      }),
-    ],
+    providers: [{
+      ...resend,
+      async sendVerificationRequest(params) {
+        await reserveLoginEmail(database, params.identifier, secret);
+        await resend.sendVerificationRequest(params);
+      },
+    }],
     pages: { signIn: "/login", verifyRequest: "/acesso", error: "/login" },
     callbacks: {
       session({ session, user }) {
