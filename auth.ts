@@ -53,7 +53,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => {
     pages: { signIn: "/login", verifyRequest: "/acesso", error: "/login" },
     callbacks: {
       session({ session, user }) {
-        return { ...session, user: { ...session.user, id: user.id } };
+        return {
+          expires: session.expires,
+          user: { id: user.id, name: user.name, email: user.email, image: user.image },
+        };
       },
     },
     logger: {

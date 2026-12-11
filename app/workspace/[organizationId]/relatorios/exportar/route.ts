@@ -1,6 +1,6 @@
-import { auth, authAvailable } from "../../../../../auth";
 import { getDatabase } from "../../../../../db/client";
 import { documentLabels, readInventory, withManagedWorkspace } from "../../../../../services/workspace";
+import { readEmailSession, verifiedWorkspaceSession } from "../../../session";
 
 function csvCell(raw: string | null) {
   const value = raw ?? "";
@@ -9,8 +9,9 @@ function csvCell(raw: string | null) {
 }
 
 export async function GET(_request: Request, { params }: { params: Promise<{ organizationId: string }> }) {
-  const session = authAvailable() ? await auth() : null;
-  if (!session?.user.id) return new Response(null, { status: 401 });
+  const session = await readEmailSession();
+  if (!session) return new Response(null, { status: 401 });
+  if (!(await verifiedWorkspaceSession(session.user.id))) return new Response(null, { status: 403 });
   const { organizationId } = await params;
   const inventory = await withManagedWorkspace(getDatabase(), session.user.id, organizationId, readInventory);
   if (!inventory) return new Response(null, { status: 404 });

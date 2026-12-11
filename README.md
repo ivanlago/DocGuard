@@ -26,7 +26,13 @@ O projeto Neon de desenvolvimento chama-se docguard-dev e contém o banco docgua
 
 Para habilitar o login por link, configure AUTH_SECRET, AUTH_URL, RESEND_API_KEY e EMAIL_FROM com um remetente habilitado no Resend. Para desenvolvimento, AUTH_URL deve corresponder à origem local em que você abre a aplicação. Um link verificado dá acesso a /workspace. A entrada abre o painel da empresa quando há um único vínculo elegível, oferece a escolha quando há vários e encaminha ao cadastro inicial quando ainda não há empresas. O cadastro abre diretamente o painel da empresa criada. As sessões são mantidas no PostgreSQL. As instruções de configuração seguem a integração Auth.js com Drizzle e Resend.
 
-Foi validado um envio real pelo Resend em desenvolvimento, a partir de acesso@isl.digital. A aplicação limita os links a três por endereço e 60 no total por janela de 15 minutos, com controle compartilhado no PostgreSQL. O limite por endereço usa HMAC e não armazena o e-mail na tabela de controle. A validação de MFA de administradores segue pendente.
+Foi validado um envio real pelo Resend em desenvolvimento, a partir de acesso@isl.digital. A aplicação limita os links a três por endereço e 60 no total por janela de 15 minutos, com controle compartilhado no PostgreSQL. O limite por endereço usa HMAC e não armazena o e-mail na tabela de controle.
+
+### Autenticação em duas etapas
+
+Aplique a migração `0003_workspace_mfa` antes de publicar esta versão, inclusive com a exigência de MFA desabilitada. Conceda `SELECT, INSERT, UPDATE` sobre `public.mfa_credentials` ao papel de runtime. Configure `MFA_ENCRYPTION_KEY` com 32 bytes aleatórios em base64url, em um cofre do ambiente correspondente, e ative `MFA_REQUIRED=true`. Guarde uma cópia da chave no procedimento de recuperação. A troca da chave sem migração impede a leitura dos cadastros existentes.
+
+Quando ativado, o segundo fator vale para toda a área autenticada, incluindo o cadastro de empresas e a exportação. A confirmação é por sessão. A matrícula usa aplicativo autenticador e apresenta oito códigos de recuperação de uso único. Os códigos ficam disponíveis durante a configuração inicial.
 
 Os testes aplicam a migração em uma instância PostgreSQL embarcada (PGlite), sem credenciais externas. As tabelas e vínculos constam no [ADR de persistência](docs/adr/0002-persistencia-multiempresa.md).
 

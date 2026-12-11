@@ -35,7 +35,18 @@ export const sessions = pgTable("sessions", {
   sessionToken: text("session_token").primaryKey(),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   expires: timestamp({ withTimezone: true }).notNull(),
+  mfaVerifiedAt: timestamp("mfa_verified_at", { withTimezone: true }),
 }, (table) => [index("sessions_user_idx").on(table.userId)]);
+
+export const mfaCredentials = pgTable("mfa_credentials", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  encryptedSecret: text("encrypted_secret").notNull(),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+  lastPeriod: integer("last_period").notNull().default(-1),
+  recoveryDigests: text("recovery_digests").array().notNull(),
+  attemptCount: integer("attempt_count").notNull().default(0),
+  attemptsExpireAt: timestamp("attempts_expire_at", { withTimezone: true }),
+});
 
 export const verificationTokens = pgTable("verification_tokens", {
   identifier: text().notNull(),

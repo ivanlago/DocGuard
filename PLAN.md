@@ -65,3 +65,11 @@
 - O banco docguard_prod foi criado no projeto Neon existente sem copiar dados de desenvolvimento. As três migrações foram aplicadas. O papel docguard_prod_runtime tem permissões sobre as tabelas da aplicação, sem DDL, sem exclusão de auditoria e sem leitura de documentos ou empresas de desenvolvimento.
 - A conexão com pool, o segredo de sessão e a chave Resend exclusiva de envio de isl.digital foram configurados em Production na Vercel. A conexão de migração permanece fora do runtime.
 - Vercel publicou o commit 7870ef4 em docguard.cloud. Health retornou HTTP 200. Um link de teste foi entregue pelo Resend, apareceu no spam do Gmail e abriu o workspace; a sessão verificada foi encontrada em docguard_prod. O arquivo temporário de credencial foi removido.
+
+## MFA e ensaio de recuperação
+
+- MFA por sessão implementado para a área autenticada e a exportação, sob MFA_REQUIRED. A chave dedicada protege os segredos TOTP em repouso. Há bloqueio de reuso, limite de tentativas por usuário e oito códigos de recuperação de uso único.
+- A migração 0003_workspace_mfa foi aplicada no Neon de desenvolvimento. A migração de produção, as permissões do runtime, a chave exclusiva e a publicação ainda faltam para ativar MFA no site.
+- No Neon, o ponto histórico de 10/12/2026 às 21:20 (America/Bahia) foi recuperado na branch docguard-ensaio-recuperacao. Uma consulta somente de leitura em docguard_prod confirmou 3 migrações, uma conta verificada, uma sessão e a tabela de documentos. A branch expira automaticamente em 11/12/2026 às 21:25. A origem não foi restaurada nem modificada pelo ensaio.
+- Lint, checagem de tipos, 15 testes e build passaram. O teste HTTP com MFA habilitado no Neon de desenvolvimento confirmou que a sessão de e-mail é redirecionada ao segundo fator, o CSV retorna 403 antes da confirmação, o código do autenticador libera o painel e a API de sessão omite o token.
+- Migração 0003_workspace_mfa aplicada a docguard_prod. A Vercel recebeu MFA_ENCRYPTION_KEY e MFA_REQUIRED=true para Production. O papel de runtime pode ler e gravar a matrícula, sem poder excluí-la.

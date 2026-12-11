@@ -1,3 +1,6 @@
+import { TOTP } from "otpauth";
+import { beginMfa, readMfaSession, readMfaSetup, verifyMfa } from "../services/mfa";
+import { sessions } from "./schema";
 import { EmailRateLimited, reserveLoginEmail } from "../services/auth-email-limit";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
@@ -111,5 +114,26 @@ describe("persistência multiempresa", () => {
       if (attempt.status === "rejected") expect(attempt.reason).toBeInstanceOf(EmailRateLimited);
     }
     await expect(reserveLoginEmail(db, "outra@example.test", "segredo-de-teste")).resolves.toBeUndefined();
+  });
+  it("ativa MFA por sessão, bloqueia reuso e consome cada código de recuperação uma vez", async () => {
+    const master = "chave-exclusiva-para-este-teste";
+    const now = new Date();
+    const expires = new Date(now.getTime() + 60_000);
+    await db.insert(sessions).values(["mfa-a", "mfa-b", "mfa-c"].map((sessionToken) => ({ sessionToken, userId: alice, expires })));
+    await beginMfa(db, alice, master);
+    const setup = await readMfaSetup(db, alice, master);
+    if (!setup || setup.confirmed) throw Error("Cadastro MFA não iniciado");
+    const otp = new TOTP({ secret: setup.secret }).generate({ timestamp: now.getTime() });
+    await expect(verifyMfa(db, alice, "mfa-a", master, setup.recoveryCodes[0], now)).resolves.toBe("invalid");
+    await expect(verifyMfa(db, alice, "mfa-a", master, otp, now)).resolves.toBe("verified");
+    await expect(readMfaSession(db, alice, "mfa-a")).resolves.toBe(true);
+    await expect(readMfaSession(db, alice, "mfa-b")).resolves.toBe(false);
+    await expect(verifyMfa(db, alice, "mfa-b", master, otp, now)).resolves.toBe("invalid");
+    await expect(verifyMfa(db, alice, "mfa-b", master, setup.recoveryCodes[0], now)).resolves.toBe("verified");
+    await expect(verifyMfa(db, alice, "mfa-c", master, setup.recoveryCodes[0], now)).resolves.toBe("invalid");
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await expect(verifyMfa(db, alice, "mfa-c", master, "inválido", now)).resolves.toBe("invalid");
+    }
+    await expect(verifyMfa(db, alice, "mfa-c", master, setup.recoveryCodes[1], now)).resolves.toBe("limited");
   });
 });
