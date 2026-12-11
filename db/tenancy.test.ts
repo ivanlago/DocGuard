@@ -121,11 +121,18 @@ describe("persistência multiempresa", () => {
     const expires = new Date(now.getTime() + 60_000);
     await db.insert(sessions).values(["mfa-a", "mfa-b", "mfa-c"].map((sessionToken) => ({ sessionToken, userId: alice, expires })));
     await beginMfa(db, alice, master);
+    const exposed = await readMfaSetup(db, alice, master);
+    if (!exposed || exposed.confirmed) throw Error("Configuração inicial não encontrada");
+    await beginMfa(db, alice, master, true);
     const setup = await readMfaSetup(db, alice, master);
     if (!setup || setup.confirmed) throw Error("Cadastro MFA não iniciado");
+    expect(setup.secret).not.toBe(exposed.secret);
+    expect(setup.recoveryCodes).not.toContain(exposed.recoveryCodes[0]);
     const otp = new TOTP({ secret: setup.secret }).generate({ timestamp: now.getTime() });
     await expect(verifyMfa(db, alice, "mfa-a", master, setup.recoveryCodes[0], now)).resolves.toBe("invalid");
     await expect(verifyMfa(db, alice, "mfa-a", master, otp, now)).resolves.toBe("verified");
+    await beginMfa(db, alice, master, true);
+    await expect(readMfaSetup(db, alice, master)).resolves.toEqual({ confirmed: true });
     await expect(readMfaSession(db, alice, "mfa-a")).resolves.toBe(true);
     await expect(readMfaSession(db, alice, "mfa-b")).resolves.toBe(false);
     await expect(verifyMfa(db, alice, "mfa-b", master, otp, now)).resolves.toBe("invalid");

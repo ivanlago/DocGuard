@@ -55,3 +55,9 @@ A landing oferece Planos, Criar conta e Entrar. A página /precos apresenta cond
 ## Separação entre login e cadastro
 
 A rota /login envia links apenas para contas com e-mail verificado. Endereços novos começam em /cadastro e só ganham uma conta quando confirmam o link de cadastro. Os links de entrada e de cadastro são vinculados a fluxos distintos. A confirmação do pedido usa a mesma mensagem para endereços elegíveis e inelegíveis.
+
+## Orientação na configuração do MFA
+
+O QR Code é gerado pelo DocGuard dentro da tela autenticada. Use um aplicativo como Google Authenticator ou Microsoft Authenticator. A chave manual fica disponível para quem está usando o mesmo celular. Para concluir, digite o código de seis dígitos exibido pelo app. Os oito códigos de emergência ficam em uma seção separada, para uso único quando o autenticador estiver indisponível.
+
+Enquanto a configuração não foi confirmada, a opção Gerar nova chave invalida a chave e os códigos de recuperação mostrados anteriormente. A operação não altera configurações de MFA já confirmadas.

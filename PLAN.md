@@ -88,3 +88,9 @@
 - Somente o callback de cadastro pode criar usuário. Links antigos emitidos antes da separação precisam ser solicitados novamente após a publicação.
 - Configuração de MFA e contas já existentes foram preservadas. As mensagens de e-mail agora usam português do Brasil.
 - Validação HTTP local com Neon: endereço desconhecido em Entrar não gerou token nem disparou envio; o cadastro confirmou a conta, o link de cadastro falhou no callback de login e a conta verificada entrou normalmente. Build final em Node.js 22. O Resend foi interceptado no teste, sem mensagens externas.
+
+## Clareza no cadastro do autenticador
+
+- A configuração apresenta aplicativos de exemplo, QR Code gerado localmente, alternativa manual e campo de seis dígitos. Os códigos de emergência ficam em uma área separada, com instruções de armazenamento seguro.
+- A chave e os códigos pendentes podem ser substituídos antes da confirmação. A condição de atualização no banco impede substituir um autenticador já confirmado.
+- Lint, tipos, 15 testes e build em Node.js 22 passaram. O fluxo HTTP local confirmou QR privado, substituição da chave e ativação do segundo fator com um código de seis dígitos.

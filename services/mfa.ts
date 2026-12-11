@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, isNull } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { Secret, TOTP } from "otpauth";
 import { mfaCredentials, sessions } from "../db/schema";
@@ -43,12 +43,24 @@ export async function readMfaSession<T extends PgQueryResultHKT>(db: PgDatabase<
   return !!session?.verified;
 }
 
-export async function beginMfa<T extends PgQueryResultHKT>(db: PgDatabase<T>, userId: string, master: string) {
+export async function beginMfa<T extends PgQueryResultHKT>(
+  db: PgDatabase<T>, userId: string, master: string, replacePending = false,
+) {
   const secret = new Secret({ size: 20 }).base32;
-  await db.insert(mfaCredentials).values({
+  const values = {
     userId, encryptedSecret: encrypt(secret, master, userId),
     recoveryDigests: recoveryCodes(secret).map((code) => digest(code, master, userId)),
-  }).onConflictDoNothing();
+  };
+  const insertion = db.insert(mfaCredentials).values(values);
+  if (replacePending) {
+    await insertion.onConflictDoUpdate({
+      target: mfaCredentials.userId,
+      set: { encryptedSecret: values.encryptedSecret, recoveryDigests: values.recoveryDigests },
+      setWhere: isNull(mfaCredentials.confirmedAt),
+    });
+  } else {
+    await insertion.onConflictDoNothing();
+  }
 }
 
 export async function readMfaSetup<T extends PgQueryResultHKT>(db: PgDatabase<T>, userId: string, master: string) {
