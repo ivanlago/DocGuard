@@ -7,6 +7,7 @@ import { findCommercialPlan, registrationPath } from "../../domain/commercial-pl
 import { createOrganization, listOrganizations } from "../../services/organizations";
 import { passkeyOrigin } from "../../services/passkey-config";
 import { logout, requireSession } from "./session";
+import { googleLoginAvailable } from "../../services/google-login";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,7 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
 
   const creating = nova === "1" || allOrganizations.length === 0;
   return <main className="wrap section"><div className="card access">
+    {googleLoginAvailable() && <Link href="/conta">Minha conta</Link>}
     {passkeyOrigin() && <Link href="/passkeys">Gerenciar passkeys</Link>}
     {creating ? <>
       {organizations.length > 0 && <Link href="/workspace?empresas=1">← Minhas empresas</Link>}

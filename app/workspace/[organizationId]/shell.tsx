@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Building2, CalendarDays, ClipboardList, Clock3, FileBarChart, Files, Handshake, History, LayoutDashboard, LogOut, Settings, Users } from "lucide-react";
 import { logout } from "../session";
 import { passkeyOrigin } from "../../../services/passkey-config";
+import { googleLoginAvailable } from "../../../services/google-login";
 import { PackageCheck } from "lucide-react";
 import { productCopy } from "../../../domain/product-monitoring-copy";
 
@@ -38,6 +39,7 @@ export function Shell({ organization, section, children, managed = true, product
       <header className="workspace-header">
         <Link href="/workspace?empresas=1"><Building2 size={17} /> Minhas empresas</Link>
         <div className="workspace-actions">
+          {googleLoginAvailable() && <Link href="/conta">Minha conta</Link>}
           {passkeyOrigin() && <Link href="/passkeys">Passkeys</Link>}
           <form action={logout}><button className="quiet-button" type="submit"><LogOut size={17} /> Sair</button></form>
         </div>

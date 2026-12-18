@@ -1,12 +1,15 @@
 import NextAuth from "next-auth";
 import type { DefaultSession } from "next-auth";
 import Resend from "next-auth/providers/resend";
+import Google from "next-auth/providers/google";
 import { createHmac } from "node:crypto";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import { z } from "zod";
 import { getDatabase } from "./db/client";
 import { accounts, sessions, users, verificationTokens } from "./db/schema";
 import { reserveLoginEmail } from "./services/auth-email-limit";
+import { googleLinkCookie, googleLoginAvailable, validGoogleLink } from "./services/google-login";
+import { readMfaSession } from "./services/mfa";
 
 declare module "next-auth" {
   interface Session {
@@ -84,6 +87,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth((request) => {
     adapter: {
       ...adapter,
       async createUser(user) {
+        if (request?.nextUrl.pathname === "/api/auth/callback/google" && googleLoginAvailable()) {
+          // The OAuth callback only reaches the adapter after checking Google's verified profile.
+          return adapter.createUser!({ ...user, emailVerified: new Date() });
+        }
         if (request?.nextUrl.pathname !== "/api/auth/callback/" + signupProvider) {
           throw new Error("Criação de conta exige um link de cadastro.");
         }
@@ -91,11 +98,37 @@ export const { handlers, auth, signIn, signOut } = NextAuth((request) => {
       },
     },
     session: { strategy: "database", maxAge: sessionLifetime },
-    providers: [emailProvider(loginProvider), emailProvider(signupProvider)],
+    providers: [
+      emailProvider(loginProvider), emailProvider(signupProvider),
+      ...(googleLoginAvailable() ? [Google({
+        clientId: process.env.AUTH_GOOGLE_ID?.trim(),
+        clientSecret: process.env.AUTH_GOOGLE_SECRET?.trim(),
+        authorization: { params: { scope: "openid email profile", prompt: "select_account" } },
+        checks: ["pkce", "state", "nonce"],
+        account: () => ({}),
+        profile(profile) {
+          return { id: profile.sub, email: accessEmail.parse(profile.email.trim().toLowerCase()), name: profile.name };
+        },
+      })] : []),
+    ],
     pages: { signIn: "/login", verifyRequest: "/acesso", error: "/login" },
     callbacks: {
-      signIn({ user, account, email }) {
+      async signIn({ user, account, email, profile }) {
         const provider = account?.provider;
+        if (account?.provider === "google") {
+          if (profile?.email_verified !== true || profile.sub !== account.providerAccountId
+            || typeof profile.email !== "string" || !user.email || !request) return false;
+          const secure = new URL(process.env.AUTH_URL!).protocol === "https:";
+          const token = request.cookies.get(sessionCookieName(secure))?.value;
+          const proof = request.cookies.get(googleLinkCookie)?.value;
+          if (!token) return !proof;
+          const current = await adapter.getSessionAndUser!(token);
+          if (!current || current.session.expires <= new Date()) return !proof;
+          const linked = await adapter.getUserByAccount!({ provider: account.provider, providerAccountId: account.providerAccountId });
+          if (linked) return linked.id === current.user.id;
+          if (!validGoogleLink(proof, token, authSecret) || current.user.email !== profile.email.trim().toLowerCase()) return false;
+          return process.env.MFA_REQUIRED !== "true" || await readMfaSession(database, current.user.id, token);
+        }
         if (provider !== loginProvider && provider !== signupProvider) return false;
         const registered = "emailVerified" in user && !!user.emailVerified;
         if (provider === loginProvider ? registered : !registered) return true;

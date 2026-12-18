@@ -7,8 +7,15 @@ import { findCommercialPlan, registrationPath } from "../../domain/commercial-pl
 import { passkeyOrigin } from "../../services/passkey-config";
 import { PasskeyButton } from "../passkeys/passkey-button";
 import { mfaRequired } from "../workspace/session";
+import { googleLoginAvailable } from "../../services/google-login";
 
 const emailSchema = z.email().max(254);
+
+async function continueWithGoogle(planId?: string) {
+  "use server";
+  if (!authAvailable() || !googleLoginAvailable()) redirect("/login");
+  await signIn("google", { redirectTo: registrationPath("/workspace", planId) });
+}
 
 async function requestAccess(mode: "login" | "cadastro", planId: string | undefined, formData: FormData) {
   "use server";
@@ -35,12 +42,16 @@ export function AccessForm({ mode, planId, error }: {
 }) {
   const signup = mode === "cadastro";
   const plan = findCommercialPlan(planId);
+  const google = googleLoginAvailable();
   return <main className="wrap section"><div className="card access">
     <Link href={signup && plan ? "/precos" : "/"}>← {signup && plan ? "Ver planos" : "Página inicial"}</Link>
     <h1>{signup ? "Crie sua conta no Expirion" : "Entrar no Expirion"}</h1>
-    {signup && <p>Confirme seu e-mail, configure o autenticador e cadastre sua empresa.</p>}
+    {signup && <p>{google ? "Continue com Google ou use seu e-mail para criar a conta." : "Confirme seu e-mail, configure o autenticador e cadastre sua empresa."}</p>}
     {signup && plan && <p className="access-plan">Plano de interesse <strong>{plan.name}</strong>. O cadastro não gera cobrança.</p>}
     {authAvailable() ? <>
+      {google && <form className="workspace-actions" action={continueWithGoogle.bind(null, plan?.id)}>
+        <button className="button" type="submit">Continuar com Google</button>
+      </form>}
       {!signup && passkeyOrigin() && <section className="mfa-step">
         <p>Já cadastrou uma passkey? Use a digital, o rosto ou o PIN do seu dispositivo.</p>
         <PasskeyButton />
@@ -48,7 +59,9 @@ export function AccessForm({ mode, planId, error }: {
       {!signup && <p>{mfaRequired()
         ? "Para entrar por e-mail, abra o link de acesso e digite o código do aplicativo autenticador. O link vale por 15 minutos."
         : "Para entrar por e-mail, solicite um link de acesso válido por 15 minutos."}</p>}
-      {error && <p role="alert">{error === "invalid" ? "Informe um endereço de e-mail válido." : "Não foi possível concluir o acesso. Solicite um novo link."}</p>}
+      {error && <p role="alert">{error === "OAuthAccountNotLinked"
+        ? "Entre com o e-mail ou a passkey que você já usa e escolha Vincular Google na área da conta."
+        : error === "invalid" ? "Informe um endereço de e-mail válido." : "Não foi possível concluir o acesso. Tente novamente ou solicite um link por e-mail."}</p>}
       <form action={requestAccess.bind(null, mode, plan?.id)} className="access-form">
         <label htmlFor="email">E-mail</label>
         <input id="email" name="email" type="email" autoComplete="email" required maxLength={254} />

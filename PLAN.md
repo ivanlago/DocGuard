@@ -130,3 +130,8 @@
 
 - A configuração traz o QR Code e o campo de confirmação em sequência. Os códigos de recuperação ficam junto da ação de entrada, e a tela orienta o uso da passkey depois do primeiro acesso.
 - Lint, TypeScript e 19 testes passaram.
+
+## Acesso com Google
+
+- O cadastro e o login oferecem Google quando o cliente OAuth está configurado. Uma conta existente usa Minha conta para vincular explicitamente o Google à sessão verificada.
+- Lint, TypeScript e 20 testes passaram. O vínculo foi testado quanto à sessão e à expiração da solicitação. A validação com o Google aguarda as credenciais OAuth.
