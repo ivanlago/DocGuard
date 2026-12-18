@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Bell, CalendarCheck, Files, ShieldCheck } from "lucide-react";
+import { ArrowRight, Bell, CalendarCheck, CircleDot, CirclePlay, Files, Layers3, ShieldCheck, Users } from "lucide-react";
 import { PublicHeader } from "./public/header";
 
 const features = [
@@ -9,20 +9,37 @@ const features = [
   { icon: CalendarCheck, title: "Renovações organizadas", text: "Acompanhe os próximos vencimentos e priorize o trabalho da equipe." },
 ];
 
+const highlights = [
+  { icon: Bell, title: "Alertas de vencimento" },
+  { icon: Layers3, title: "Gestão centralizada" },
+  { icon: Users, title: "Multiempresa e equipes" },
+  { icon: ShieldCheck, title: "Segurança empresarial" },
+];
+
 export default function Home() {
   return <>
     <PublicHeader />
     <main>
-      <section className="hero"><div className="wrap hero-grid">
-        <div><p className="eyebrow"><ShieldCheck size={17} /> Gestão documental para empresas</p>
-        <h1>Antecipe-se a cada vencimento.</h1>
-        <p className="lead">Centralize documentos, acompanhe vencimentos e receba alertas antes que uma pendência se transforme em prejuízo.</p>
-        <div className="hero-actions">
-          <Link className="button" href="/precos">Conhecer planos <ArrowRight size={18} /></Link>
-          <Link className="hero-demo" href="/demo">Ver demonstração</Link>
-        </div></div>
-        <Image className="hero-image" src="/images/hero.webp" width={720} height={480} alt="" priority />
-      </div></section>
+      <section className="hero">
+        <div className="hero-art">
+          <Image src="/images/expirion-hero.webp" fill sizes="(max-width: 767px) 100vw, 58vw" alt="" preload />
+        </div>
+        <div className="wrap hero-grid">
+          <p className="eyebrow"><CircleDot size={19} aria-hidden="true" /> Gestão documental para empresas</p>
+          <h1>Documentos, prazos e conformidade <span>sempre sob controle.</span></h1>
+          <p className="lead">Centralize, monitore e receba alertas inteligentes de vencimentos, reduzindo riscos e mantendo sua empresa em total conformidade.</p>
+          <div className="hero-actions">
+            <Link className="button" href="/precos">Conhecer planos <ArrowRight size={20} aria-hidden="true" /></Link>
+            <Link className="hero-demo" href="/demo"><CirclePlay size={26} aria-hidden="true" /> Ver demonstração</Link>
+          </div>
+          <ul className="hero-highlights">
+            {highlights.map(({ icon: Icon, title }) => <li key={title}>
+              <Icon size={36} aria-hidden="true" />
+              <span>{title}</span>
+            </li>)}
+          </ul>
+        </div>
+      </section>
       <section className="wrap section" id="recursos"><h2>Documentos e prazos em um só lugar</h2>
         <p className="muted">Organize a rotina que hoje fica espalhada entre planilhas, pastas e e-mails.</p>
         <div className="cards">{features.map(({ icon: Icon, title, text }) => <article className="card feature" key={title}><Icon size={24} /><h3>{title}</h3><p className="muted">{text}</p></article>)}</div>

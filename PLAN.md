@@ -107,6 +107,12 @@
 ## Identidade Expirion
 
 - O aplicativo usa o nome Expirion, o ícone do guia visual e a nova marca nos pontos de entrada, no painel, nas mensagens de acesso e no cadastro de fatores. Os identificadores criptográficos do MFA permanecem compatíveis com os dados existentes.
-- O domínio `expirion.cloud` está vinculado ao projeto Vercel. O recibo da GoDaddy confirma a compra, mas o portfólio ainda não disponibiliza a zona para edição e a consulta ao registro público retorna 404. A origem de autenticação permanece em `docguard.cloud` até a configuração de DNS e HTTPS.
+- A GoDaddy aponta `expirion.cloud` para a Vercel. O HTTPS e a origem de autenticação de produção estão ativos no novo domínio. Os endereços `docguard.cloud` e `www.expirion.cloud` redirecionam com HTTP 308, preservando caminho e parâmetros.
+- A validação de produção confirmou HTTP 200 no novo login, callbacks de login e cadastro no novo domínio e o identificador WebAuthn `expirion.cloud`. Nenhum e-mail foi enviado.
 - Após a troca de origem, entrar por e-mail e autenticador ou código de recuperação e cadastrar uma nova passkey no novo domínio. Passkeys do domínio anterior não podem ser transportadas para o novo.
 - Lint, 18 testes e build em Node.js 22 passaram.
+
+## Hero da página inicial
+
+- A hero usa o texto e a composição da referência Expirion, com a arte do notebook em WebP e links para planos e demonstração.
+- Lint, TypeScript e build em Node.js 22 passaram. O HTML gerado contém o título, os destaques, a imagem e os dois links.
