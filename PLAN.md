@@ -121,3 +121,12 @@
 - Ativação por organização, cadastro manual de produtos e lotes, quantidade de referência com data, responsáveis, faixas de alerta no painel e histórico de providências. A visão geral, o calendário e o CSV apresentam os vencimentos do módulo.
 - Os testes com PostgreSQL embarcado cobrem ativação, isolamento entre empresas, responsabilidade, duplicidade e encerramento auditável.
 - Continuam pendentes os uploads privados, a leitura assistida, os lembretes com histórico e escalonamento, as integrações externas e os limites comerciais por assinatura. A configuração comercial atual registra interesse em planos.
+
+## Confirmação de cadastro
+
+- A tela orienta a entrar ou corrigir o e-mail com a mesma mensagem para todos os endereços. Lint, TypeScript e as duas rotas de confirmação foram verificados localmente.
+
+## Orientação de acesso e primeiro uso
+
+- A configuração traz o QR Code e o campo de confirmação em sequência. Os códigos de recuperação ficam junto da ação de entrada, e a tela orienta o uso da passkey depois do primeiro acesso.
+- Lint, TypeScript e 19 testes passaram.

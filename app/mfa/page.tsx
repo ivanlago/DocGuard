@@ -6,6 +6,7 @@ import { toDataURL } from "qrcode";
 import { getDatabase } from "../../db/client";
 import { findCommercialPlan, registrationPath } from "../../domain/commercial-plans";
 import { beginMfa, readMfaSetup, verifyMfa } from "../../services/mfa";
+import { passkeyOrigin } from "../../services/passkey-config";
 import { currentSessionToken, logout, mfaRequired, readEmailSession, verifiedWorkspaceSession } from "../workspace/session";
 import { CopyButton } from "./copy-button";
 
@@ -47,39 +48,33 @@ function AuthenticatorApps() {
     {" ou "}<a href="https://support.microsoft.com/pt-br/authenticator/download-microsoft-authenticator" target="_blank" rel="noreferrer">Microsoft Authenticator</a></span>;
 }
 
-async function Enrollment({ setup, label, planId }: {
-  setup: { secret: string; recoveryCodes: string[] }; label: string; planId?: string;
+async function AuthenticatorSetup({ secret, label }: {
+  secret: string; label: string;
 }) {
-  const qr = await toDataURL(new TOTP({ secret: setup.secret, issuer: "Expirion", label }).toString(),
+  const qr = await toDataURL(new TOTP({ secret, issuer: "Expirion", label }).toString(),
     { width: 240, margin: 3, errorCorrectionLevel: "M" });
-  const codes = setup.recoveryCodes.map((code) => code.match(/.{4}/g)?.join("-") ?? code);
 
-  return <>
-    <section className="mfa-step" aria-labelledby="mfa-app">
-      <h2 id="mfa-app">1. Abra um aplicativo autenticador</h2>
-      <p>Use um app como <AuthenticatorApps />. Nele, toque em adicionar uma conta e escolha escanear um QR Code.</p>
+  return <section className="mfa-step" aria-labelledby="mfa-app">
+      <h2 id="mfa-app">1. Escaneie o QR Code</h2>
+      <p>No <AuthenticatorApps />, toque em <strong>Adicionar conta</strong> e escaneie o QR Code. O aplicativo vai mostrar um código de 6 dígitos.</p>
       <Image className="mfa-qr" src={qr} alt="QR Code para adicionar a conta Expirion ao aplicativo autenticador" width={240} height={240} unoptimized />
       <details className="mfa-details">
         <summary>Estou no mesmo celular ou não consigo escanear</summary>
         <p>No autenticador, escolha inserir a chave manualmente. Use Expirion como nome da conta e, se o aplicativo perguntar, selecione código baseado em tempo.</p>
-        <p><code className="break-all">{setup.secret}</code></p>
-        <CopyButton value={setup.secret} label="Copiar chave de configuração" />
+        <p><code className="break-all">{secret}</code></p>
+        <CopyButton value={secret} label="Copiar chave de configuração" />
       </details>
-    </section>
-    <section className="mfa-step" aria-labelledby="mfa-recovery">
-      <h2 id="mfa-recovery">2. Guarde seus códigos de emergência</h2>
-      <p>Use um deles se perder o celular ou o acesso ao autenticador. Cada código funciona uma vez. Guarde em um gerenciador de senhas ou imprima e mantenha em local seguro.</p>
-      <details className="mfa-details"><summary>Mostrar os oito códigos de recuperação</summary>
-        <p>Guarde agora. Eles só aparecem durante a configuração.</p>
+    </section>;
+}
+
+function RecoveryCodes({ recoveryCodes }: { recoveryCodes: string[] }) {
+  const codes = recoveryCodes.map(code => code.match(/.{4}/g)?.join("-") ?? code);
+  return <details className="mfa-details">
+        <summary>Guardar códigos de recuperação antes de entrar</summary>
+        <p>Guarde estes códigos em local seguro. Use um deles se perder acesso ao autenticador. Cada código funciona uma vez e só aparece nesta configuração.</p>
         <ul className="mfa-code-list">{codes.map((code) => <li key={code}><code>{code}</code></li>)}</ul>
         <CopyButton value={codes.join("\n")} label="Copiar códigos de recuperação" />
-      </details>
-      <details className="mfa-details"><summary>Compartilhei a chave ou os códigos</summary>
-        <p>Gere outra chave e escaneie o QR Code novo. A chave e os códigos de recuperação anteriores deixam de funcionar.</p>
-        <form action={start.bind(null, planId, true)}><button className="quiet-button" type="submit">Gerar nova chave</button></form>
-      </details>
-    </section>
-  </>;
+      </details>;
 }
 
 export default async function Mfa({ searchParams }: { searchParams: Promise<{ resultado?: string; plano?: string; metodo?: string }> }) {
@@ -89,17 +84,17 @@ export default async function Mfa({ searchParams }: { searchParams: Promise<{ re
   const setup = await readMfaSetup(getDatabase(), userId, secret);
   const recovery = setup?.confirmed === true && metodo === "recuperacao";
   return <main className="wrap section"><div className="card access mfa-page">
-    <h1>{setup?.confirmed ? (recovery ? "Entrar com código de recuperação" : "Confirme seu acesso") : "Configure a verificação em duas etapas"}</h1>
+    <h1>{setup?.confirmed ? (recovery ? "Entrar com código de recuperação" : "Digite o código do autenticador") : "Proteja seu primeiro acesso"}</h1>
     {!setup ? <>
-      <p>Você vai usar um aplicativo autenticador no celular para gerar um código de seis dígitos ao entrar. Exemplos incluem <AuthenticatorApps />.</p>
-      <form action={start.bind(null, planId, false)}><button className="button" type="submit">Começar configuração</button></form>
+      <p>Configure o <AuthenticatorApps /> no celular para gerar o código de segurança. Você faz essa configuração uma vez.</p>
+      <form action={start.bind(null, planId, false)}><button className="button" type="submit">Mostrar QR Code</button></form>
     </> : <>
-      {!setup.confirmed && <Enrollment setup={setup} label={email ?? "Sua conta"} planId={planId} />}
-      <section className="mfa-step" aria-labelledby="mfa-confirm">
-        {!setup.confirmed && <h2 id="mfa-confirm">3. Confirme com o código do aplicativo</h2>}
-        <p id={setup.confirmed ? "mfa-confirm" : undefined}>{recovery
-          ? "Digite um dos códigos de emergência que você guardou na configuração."
-          : "Abra a conta Expirion no autenticador (DocGuard, se cadastrada antes da mudança) e digite os seis dígitos que aparecem agora."}</p>
+      {!setup.confirmed && <AuthenticatorSetup secret={setup.secret} label={email ?? "Sua conta"} />}
+      <section className="mfa-step">
+        {!setup.confirmed && <h2>2. Digite o código do aplicativo</h2>}
+        {setup.confirmed && <p>{recovery
+          ? "Digite um dos códigos de recuperação que você guardou na configuração."
+          : "No aplicativo autenticador, abra Expirion (ou DocGuard, se esse for o nome que aparece) e digite o código de 6 dígitos."}</p>}
         {resultado === "nova-chave" && <p role="status">Nova chave gerada. Escaneie o novo QR Code e guarde os novos códigos.</p>}
         {resultado && resultado !== "nova-chave" && <p role="alert">{resultado === "limite"
           ? "Limite de tentativas atingido. Aguarde até 15 minutos." : "Código inválido ou já usado. Confira e tente novamente."}</p>}
@@ -108,13 +103,21 @@ export default async function Mfa({ searchParams }: { searchParams: Promise<{ re
           <input id="mfa-code" name="code" autoComplete={recovery ? "off" : "one-time-code"}
             inputMode={recovery ? "text" : "numeric"} maxLength={recovery ? 19 : 6}
             pattern={recovery ? undefined : "[0-9]{6}"} required />
-          <button className="button" type="submit">{setup.confirmed ? "Confirmar acesso" : "Ativar e entrar"}</button>
+          {!setup.confirmed && <RecoveryCodes recoveryCodes={setup.recoveryCodes} />}
+          <button className="button" type="submit">Confirmar e entrar</button>
         </form>
         {setup.confirmed && <Link href={registrationPath("/mfa", planId, recovery ? undefined : { metodo: "recuperacao" })}>
-          {recovery ? "Usar o aplicativo autenticador" : "Não tenho acesso ao aplicativo"}
+          {recovery ? "Usar o aplicativo autenticador" : "Usar código de recuperação"}
         </Link>}
       </section>
+      {!setup.confirmed && <details className="mfa-details"><summary>Compartilhei a chave ou os códigos</summary>
+        <p>Gere outra chave e escaneie o novo QR Code. Ele vem com novos códigos de recuperação.</p>
+        <form action={start.bind(null, planId, true)}><button className="quiet-button" type="submit">Gerar nova chave</button></form>
+      </details>}
     </>}
+    {passkeyOrigin() && (setup?.confirmed
+      ? <p className="access-switch">Já cadastrou uma passkey? <Link href="/login">Entrar com passkey</Link>.</p>
+      : <p className="access-switch">Depois de entrar, abra <strong>Passkeys</strong> no painel para usar a digital, o rosto ou o PIN nos próximos acessos.</p>)}
     <form className="workspace-actions" action={logout}><button className="quiet-button" type="submit">Sair</button></form>
   </div></main>;
 }

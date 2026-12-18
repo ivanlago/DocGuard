@@ -6,6 +6,7 @@ import { authAvailable, signIn } from "../../auth";
 import { findCommercialPlan, registrationPath } from "../../domain/commercial-plans";
 import { passkeyOrigin } from "../../services/passkey-config";
 import { PasskeyButton } from "../passkeys/passkey-button";
+import { mfaRequired } from "../workspace/session";
 
 const emailSchema = z.email().max(254);
 
@@ -44,7 +45,9 @@ export function AccessForm({ mode, planId, error }: {
         <p>Já cadastrou uma passkey? Use a digital, o rosto ou o PIN do seu dispositivo.</p>
         <PasskeyButton />
       </section>}
-      {!signup && <p>Para entrar por e-mail, solicite um link de acesso válido por 15 minutos.</p>}
+      {!signup && <p>{mfaRequired()
+        ? "Para entrar por e-mail, abra o link de acesso e digite o código do aplicativo autenticador. O link vale por 15 minutos."
+        : "Para entrar por e-mail, solicite um link de acesso válido por 15 minutos."}</p>}
       {error && <p role="alert">{error === "invalid" ? "Informe um endereço de e-mail válido." : "Não foi possível concluir o acesso. Solicite um novo link."}</p>}
       <form action={requestAccess.bind(null, mode, plan?.id)} className="access-form">
         <label htmlFor="email">E-mail</label>
