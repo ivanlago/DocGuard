@@ -36,6 +36,20 @@
       "when": 1796987142855,
       "tag": "0004_passkeys",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797609673814,
+      "tag": "0005_product_monitoring",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797609837378,
+      "tag": "0006_product_monitoring_custom_fields",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Building2, CalendarDays, ClipboardList, Clock3, FileBarChart, Files, Handshake, History, LayoutDashboard, LogOut, Settings, Users } from "lucide-react";
 import { logout } from "../session";
 import { passkeyOrigin } from "../../../services/passkey-config";
+import { PackageCheck } from "lucide-react";
+import { productCopy } from "../../../domain/product-monitoring-copy";
 
 export const sections = {
   documentos: { title: "Documentos", icon: Files },
@@ -11,14 +13,15 @@ export const sections = {
   entidades: { title: "Entidades", icon: Users },
   solicitacoes: { title: "Solicitações", icon: ClipboardList },
   contratos: { title: "Contratos", icon: Handshake },
+  produtos: { title: productCopy.title, icon: PackageCheck },
   relatorios: { title: "Relatórios", icon: FileBarChart },
   auditoria: { title: "Auditoria", icon: History },
   configuracoes: { title: "Configurações", icon: Settings },
 };
 export type Section = keyof typeof sections;
 
-export function Shell({ organization, section, children, managed = true }: {
-  organization: { id: string; name: string }; section?: Section; children: React.ReactNode; managed?: boolean;
+export function Shell({ organization, section, children, managed = true, productsEnabled = false }: {
+  organization: { id: string; name: string }; section?: Section; children: React.ReactNode; managed?: boolean; productsEnabled?: boolean;
 }) {
   const base = "/workspace/" + organization.id;
   return <div className="workspace managed-workspace">
@@ -26,7 +29,7 @@ export function Shell({ organization, section, children, managed = true }: {
       <Brand href={base} />
       <nav aria-label="Área da empresa">
         <Link href={base} aria-current={!section ? "page" : undefined}><LayoutDashboard size={19} /> Visão geral</Link>
-        {managed && Object.entries(sections).map(([slug, { title, icon: Icon }]) =>
+        {managed && Object.entries(sections).filter(([slug]) => slug !== "produtos" || productsEnabled).map(([slug, { title, icon: Icon }]) =>
           <Link key={slug} href={base + "/" + slug} aria-current={section === slug ? "page" : undefined}><Icon size={19} /> {title}</Link>)}
       </nav>
       <div className="sidebar-company"><b>{organization.name}</b><small>Área da empresa</small></div>

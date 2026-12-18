@@ -8,6 +8,9 @@ import { documentLabels, entityKinds, mutateWorkspace, readAudit, readCategories
 import { requireSession } from "../../session";
 import { civilDate, DataTable, EditPanel, Field, RecordAction } from "../fields";
 import { type Section, sections, Shell } from "../shell";
+import { ProductModule, ProductModuleSetting } from "../product-module";
+import { monitoringEnabled, readProductMonitoring } from "../../../../services/product-monitoring";
+import { productCopy } from "../../../../domain/product-monitoring-copy";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
@@ -42,7 +45,7 @@ async function saveChanges(organizationId: string, section: Section, form: FormD
 }
 
 type Params = { organizationId: string; section: string };
-type Search = { q?: string; status?: string; mes?: string; resultado?: string; editar?: string };
+type Search = { q?: string; status?: string; mes?: string; resultado?: string; editar?: string; produto?: string; lote?: string };
 
 export default async function OrganizationSection({ params, searchParams }: { params: Promise<Params>; searchParams: Promise<Search> }) {
   const [{ organizationId, section: slug }, search, { user }] = await Promise.all([params, searchParams, requireSession()]);
@@ -55,8 +58,12 @@ export default async function OrganizationSection({ params, searchParams }: { pa
   }
   const save = saveChanges.bind(null, organizationId, section);
   const screen = await withManagedWorkspace(getDatabase(), user.id, organizationId, async (db, organization) => {
+    const productsEnabled = await monitoringEnabled(db, organizationId);
     async function render() {
     switch (section) {
+      case "produtos":
+        if (!productsEnabled) notFound();
+        return <ProductModule id={organizationId} data={await readProductMonitoring(db, organization)} search={search} timezone={organization.timezone} />;
       case "documentos":
       case "vencimentos": {
         const inventory = await readInventory(db, organization);
@@ -101,9 +108,19 @@ export default async function OrganizationSection({ params, searchParams }: { pa
         const first = new Date(Date.UTC(year, number - 1, 1));
         const days = new Date(Date.UTC(year, number, 0)).getUTCDate();
         const relative = (offset: number) => new Date(Date.UTC(year, number - 1 + offset, 1)).toISOString().slice(0, 7);
-        const deadlines = new Map<string, typeof inventory>();
+        const deadlines = new Map<string, {id:string; title:string; href:string}[]>();
         for (const row of inventory) {
-          if (row.expiry?.startsWith(month) && row.status !== "archived") deadlines.set(row.expiry, [...(deadlines.get(row.expiry) ?? []), row]);
+          if (row.expiry?.startsWith(month) && row.status !== "archived") deadlines.set(row.expiry, [...(deadlines.get(row.expiry) ?? []),
+            {...row,href:base + "/vencimentos?q=" + encodeURIComponent(row.title)}]);
+        }
+        if (productsEnabled) {
+          const {batches,products} = await readProductMonitoring(db,organization);
+          const names = new Map(products.map(product => [product.id,product.name]));
+          for (const batch of batches.filter(batch => !batch.closedAt && batch.expiryDate.startsWith(month))) {
+            deadlines.set(batch.expiryDate,[...(deadlines.get(batch.expiryDate) ?? []),{
+              id:batch.id,title:names.get(batch.productId)+" · "+batch.code,href:base+"/produtos?lote="+batch.id+"#lote",
+            }]);
+          }
         }
         return <section className="card panel"><div className="table-heading">
           <h2 className="calendar-title">{new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(first)}</h2>
@@ -114,7 +131,7 @@ export default async function OrganizationSection({ params, searchParams }: { pa
           {Array.from({ length: days }, (_, index) => {
             const day = month + "-" + String(index + 1).padStart(2, "0");
             return <div className="calendar-day" key={day} data-today={day === now || undefined}><time dateTime={day}>{index + 1}</time>
-              {deadlines.get(day)?.map((row) => <Link href={base + "/vencimentos?q=" + encodeURIComponent(row.title)} key={row.id}>{row.title}</Link>)}</div>;
+              {deadlines.get(day)?.map((row) => <Link href={row.href} key={row.id}>{row.title}</Link>)}</div>;
           })}
         </div></div>{deadlines.size === 0 && <p className="muted calendar-empty">Nenhum vencimento neste mês.</p>}</section>;
       }
@@ -161,7 +178,7 @@ export default async function OrganizationSection({ params, searchParams }: { pa
       case "configuracoes": {
         const rows = await readCategories(db, organizationId);
         const editing = rows.find(({ id }) => id === search.editar);
-        return <><EditPanel title="Preferências da empresa" action="settings" save={save} id="preferencias">
+        return <><ProductModuleSetting id={organizationId} enabled={productsEnabled} /><EditPanel title="Preferências da empresa" action="settings" save={save} id="preferencias">
           <Field name="name" label="Nome" value={organization.name} />
           <Field name="expiryWindow" label="Antecedência de vencimento em dias" type="number" value={organization.expiryWindow} />
         </EditPanel><EditPanel title={editing ? "Editar categoria" : "Nova categoria"} action="category" save={save} editing={editing?.id} back={sectionUrl}>
@@ -171,8 +188,8 @@ export default async function OrganizationSection({ params, searchParams }: { pa
       }
     }
     }
-    return { organization, content: await render() };
+    return { organization, productsEnabled, content: await render() };
   });
   if (!screen) notFound();
-  return <Shell organization={screen.organization} section={section}>{search.resultado === "erro" && <p className="card panel" role="alert">Confira os campos e verifique se o registro já existe.</p>}{search.resultado === "salvo" && <p className="card panel" role="status">Alteração salva.</p>}{screen.content}</Shell>;
+  return <Shell organization={screen.organization} section={section} productsEnabled={screen.productsEnabled}>{search.resultado === "erro" && <p className="card panel" role="alert">{section === "produtos" ? productCopy.error : "Confira os campos e verifique se o registro já existe."}</p>}{search.resultado === "salvo" && <p className="card panel" role="status">{productCopy.saved}</p>}{screen.content}</Shell>;
 }

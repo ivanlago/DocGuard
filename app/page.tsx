@@ -25,9 +25,9 @@ export default function Home() {
           <Image src="/images/expirion-hero.webp" fill sizes="(max-width: 767px) 100vw, 58vw" alt="" preload />
         </div>
         <div className="wrap hero-grid">
-          <p className="eyebrow"><CircleDot size={19} aria-hidden="true" /> Gestão documental para empresas</p>
-          <h1>Documentos, prazos e conformidade <span>sempre sob controle.</span></h1>
-          <p className="lead">Centralize, monitore e receba alertas inteligentes de vencimentos, reduzindo riscos e mantendo sua empresa em total conformidade.</p>
+          <p className="eyebrow"><CircleDot size={19} aria-hidden="true" /> Gestão inteligente de validades e prazos</p>
+          <h1>Tudo que vence. <span>Sempre sob controle.</span></h1>
+          <p className="lead">Acompanhe vencimentos de documentos, contratos, certificações, produtos e lotes. Organize prazos e registre as providências da sua equipe.</p>
           <div className="hero-actions">
             <Link className="button" href="/precos">Conhecer planos <ArrowRight size={20} aria-hidden="true" /></Link>
             <Link className="hero-demo" href="/demo"><CirclePlay size={26} aria-hidden="true" /> Ver demonstração</Link>

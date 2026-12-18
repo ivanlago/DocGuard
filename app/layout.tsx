@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Expirion | Gestão documental e vencimentos", template: "%s | Expirion" },
-  description: "Centralize documentos, acompanhe vencimentos e organize as renovações da sua empresa.",
+  title: { default: "Expirion | Gestão de validades e prazos", template: "%s | Expirion" },
+  description: "Acompanhe a validade de documentos, contratos, certificações, produtos e lotes.",
   icons: { icon: "/brand/expirion-icon.png", apple: "/brand/expirion-icon.png" },
 };
 

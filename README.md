@@ -4,6 +4,10 @@ Primeira entrega executável de um SaaS de gestão documental para a ISL Digital
 
 ## Desenvolvimento
 
+O módulo **Validade de Produtos e Lotes** é ativado em **Configurações** pelo proprietário ou administrador. Cadastre um produto e depois associe seus lotes. Os vencimentos aparecem no módulo, no calendário e na visão geral. Use o relatório CSV para analisar os lotes por produto, categoria, unidade e responsável.
+
+Execute as migrações `0005_product_monitoring` e `0006_product_monitoring_custom_fields` antes da publicação. Conceda ao papel de runtime `SELECT, INSERT, UPDATE` em `product_monitoring`, `monitored_products` e `monitored_batches`, e `SELECT, INSERT` em `batch_actions`. Veja o [ADR do módulo](docs/adr/0004-validade-produtos-lotes.md).
+
 Use Node.js 22 e pnpm 11.25.0.
 
 ```sh

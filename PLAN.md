@@ -116,3 +116,8 @@
 
 - A hero usa o texto e a composição da referência Expirion, com a arte do notebook em WebP e links para planos e demonstração.
 - Lint, TypeScript e build em Node.js 22 passaram. O HTML gerado contém o título, os destaques, a imagem e os dois links.
+# Validade de produtos e lotes
+
+- Ativação por organização, cadastro manual de produtos e lotes, quantidade de referência com data, responsáveis, faixas de alerta no painel e histórico de providências. A visão geral, o calendário e o CSV apresentam os vencimentos do módulo.
+- Os testes com PostgreSQL embarcado cobrem ativação, isolamento entre empresas, responsabilidade, duplicidade e encerramento auditável.
+- Continuam pendentes os uploads privados, a leitura assistida, os lembretes com histórico e escalonamento, as integrações externas e os limites comerciais por assinatura. A configuração comercial atual registra interesse em planos.

@@ -10,6 +10,7 @@ import { organizations, users, categories, documents } from "./schema";
 import { createOrganization, getOrganizationOverview, listOrganizations } from "../services/organizations";
 
 import { mutateWorkspace, readAudit, readInventory, withManagedWorkspace } from "../services/workspace";
+import { monitoringEnabled, mutateProductMonitoring, readProductMonitoring } from "../services/product-monitoring";
 
 const client = new PGlite();
 const db = drizzle(client);
@@ -29,6 +30,38 @@ beforeAll(async () => {
 afterAll(() => client.close());
 
 const input = { name: "Empresa Exemplo", country: "BR", timezone: "America/Bahia", currency: "BRL", locale: "pt-BR" };
+
+it("isola validade de lotes por empresa e separa encerramento da validade", async () => {
+  const [{id: manager}, {id: outsider}] = await db.insert(users).values([
+    {email:"lotes-a@example.test",emailVerified:new Date()},
+    {email:"lotes-b@example.test",emailVerified:new Date()},
+  ]).returning();
+  const owner = await createOrganization(db, manager, {...input,name:"Produtos A"});
+  const other = await createOrganization(db, outsider, {...input,name:"Produtos B"});
+  const product = {action:"product",name:"Reagente",category:"Insumos",subcategory:"",manufacturer:"",
+    brand:"",description:"",barcode:"",internalCode:"",registration:"",unit:"frascos",storage:""};
+  await expect(monitoringEnabled(db,owner.id)).resolves.toBe(false);
+  await expect(mutateProductMonitoring(db,manager,owner.id,product)).rejects.toThrow();
+  await expect(mutateProductMonitoring(db,outsider,owner.id,{action:"toggle",enabled:"true"})).resolves.toBeUndefined();
+  await mutateProductMonitoring(db,manager,owner.id,{action:"toggle",enabled:"true"});
+  await mutateProductMonitoring(db,outsider,other.id,{action:"toggle",enabled:"true"});
+  const productId = await mutateProductMonitoring(db,manager,owner.id,product);
+  const batch = {action:"batch",productId,code:"A01",manufacturedOn:"2020-01-01",expiryDate:"2020-12-31",
+    referenceQuantity:"3,5",supplier:"",branch:"",location:"",responsibleId:manager,notes:"",alertDays:"30,7,0"};
+  await expect(mutateProductMonitoring(db,outsider,other.id,batch)).rejects.toThrow();
+  await expect(mutateProductMonitoring(db,manager,owner.id,{...batch,responsibleId:outsider})).rejects.toThrow();
+  const id = await mutateProductMonitoring(db,manager,owner.id,batch);
+  await expect(mutateProductMonitoring(db,manager,owner.id,batch)).rejects.toThrow();
+  await mutateProductMonitoring(db,manager,owner.id,{action:"disposition",id,kind:"Encerramento",notes:"Providência conferida"});
+  const data = await readProductMonitoring(db,owner);
+  expect(data.batches).toEqual([expect.objectContaining({id,status:"expired",closedAt:expect.any(Date),
+    referenceQuantity:"3.5",quantityUpdatedAt:expect.any(Date)})]);
+  expect(data.actions).toEqual([expect.objectContaining({batchId:id,actorId:manager,action:"Encerramento"})]);
+  await expect(mutateProductMonitoring(db,manager,owner.id,{...batch,id})).rejects.toThrow();
+  await mutateProductMonitoring(db,manager,owner.id,{action:"toggle",enabled:"false"});
+  await expect(monitoringEnabled(db,owner.id)).resolves.toBe(false);
+  expect((await readProductMonitoring(db,other)).batches).toEqual([]);
+});
 
 describe("persistência multiempresa", () => {
   it("cria a empresa e o vínculo de proprietário atomicamente", async () => {

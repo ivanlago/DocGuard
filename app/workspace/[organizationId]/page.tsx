@@ -5,6 +5,8 @@ import { getOrganizationOverview } from "../../../services/organizations";
 import { readInventory, withManagedWorkspace } from "../../../services/workspace";
 import { requireSession } from "../session";
 import { Shell } from "./shell";
+import { monitoringEnabled, readProductMonitoring } from "../../../services/product-monitoring";
+import { productCopy } from "../../../domain/product-monitoring-copy";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Visão geral", robots: { index: false, follow: false } };
@@ -17,6 +19,8 @@ export default async function OrganizationDashboard({ params }: { params: Promis
   if (!organization) notFound();
   const base = "/workspace/" + organization.id;
   const inventory = await withManagedWorkspace(db, user.id, organizationId, readInventory);
+  const productBatches = inventory && await withManagedWorkspace(db,user.id,organizationId,async (tx,scope) =>
+    await monitoringEnabled(tx,organizationId) ? (await readProductMonitoring(tx,scope)).batches.filter(batch => !batch.closedAt) : undefined);
   const active = inventory?.filter(({ status }) => status !== "archived");
   const metrics = active && [
     { label: "Documentos ativos", value: active.length, link: "documentos" },
@@ -26,11 +30,19 @@ export default async function OrganizationDashboard({ params }: { params: Promis
     { label: "Pendentes", value: active.filter(({ status }) => status === "review" || status === "incomplete").length, link: "documentos?status=pending" },
   ];
 
-  return <Shell organization={organization} managed={!!metrics}>
+  return <Shell organization={organization} managed={!!metrics} productsEnabled={!!productBatches}>
     {metrics ? <>
       <div className="metrics dashboard-metrics">{metrics.map(({ label, value, link }) =>
         <Link key={label} className="card metric" href={base + "/" + link}><span>{label}</span><strong>{value}</strong></Link>
       )}</div>
+      {productBatches && <section className="card panel">
+        <div className="table-heading"><h2>{productCopy.title}</h2><Link href={base+"/produtos"}>{productCopy.batches}</Link></div>
+        <dl className="metrics dashboard-metrics">
+          <div><dt>{productCopy.monitored}</dt><dd>{productBatches.length}</dd></div>
+          <div><dt>{productCopy.upcoming}</dt><dd>{productBatches.filter(batch => ["today","upcoming"].includes(batch.status)).length}</dd></div>
+          <div><dt>{productCopy.expired}</dt><dd>{productBatches.filter(batch => batch.status === "expired").length}</dd></div>
+        </dl>
+      </section>}
       <section className="card panel">
         <div className="table-heading"><h2>Próximos vencimentos</h2><Link href={base + "/vencimentos"}>Ver vencimentos</Link></div>
         {active?.some(({ status }) => status === "today" || status === "upcoming") ?

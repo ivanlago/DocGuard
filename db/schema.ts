@@ -172,3 +172,66 @@ export const authEmailLimits = pgTable("auth_email_limits", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   count: integer().notNull(),
 }, (table) => [index("auth_email_limits_expires_idx").on(table.expiresAt)]);
+
+export const productMonitoring = pgTable("product_monitoring", {
+  organizationId: uuid("organization_id").primaryKey().references(() => organizations.id),
+  enabled: boolean().notNull().default(false),
+});
+
+export const monitoredProducts = pgTable("monitored_products", {
+  id: uuid().primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  name: text().notNull(),
+  category: text().notNull(),
+  subcategory: text(),
+  manufacturer: text(),
+  brand: text(),
+  description: text(),
+  barcode: text(),
+  internalCode: text("internal_code"),
+  registration: text(),
+  unit: text(),
+  storage: text(),
+  customFields: text("custom_fields"),
+  ...timestamps(),
+}, (table) => [unique("monitored_products_org_id").on(table.organizationId, table.id)]);
+
+export const monitoredBatches = pgTable("monitored_batches", {
+  id: uuid().primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  productId: uuid("product_id").notNull(),
+  code: text().notNull(),
+  manufacturedOn: date("manufactured_on"),
+  expiryDate: date("expiry_date").notNull(),
+  referenceQuantity: text("reference_quantity"),
+  quantityUpdatedAt: timestamp("quantity_updated_at", { withTimezone: true }),
+  supplier: text(),
+  branch: text(),
+  location: text(),
+  responsibleId: uuid("responsible_id"),
+  notes: text(),
+  alertDays: integer("alert_days").array(),
+  customFields: text("custom_fields"),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  ...timestamps(),
+}, (table) => [
+  foreignKey({columns:[table.organizationId, table.productId], foreignColumns:[monitoredProducts.organizationId, monitoredProducts.id]}),
+  foreignKey({columns:[table.organizationId, table.responsibleId], foreignColumns:[memberships.organizationId, memberships.userId]}),
+  unique("monitored_batches_org_product_code").on(table.organizationId, table.productId, table.code),
+  unique("monitored_batches_org_id").on(table.organizationId, table.id),
+  check("monitored_batches_dates", sql`${table.expiryDate} >= ${table.manufacturedOn}`),
+  index("monitored_batches_org_expiry").on(table.organizationId, table.expiryDate),
+]);
+
+export const batchActions = pgTable("batch_actions", {
+  id: uuid().primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  batchId: uuid("batch_id").notNull(),
+  actorId: uuid("actor_id").notNull().references(() => users.id),
+  action: text().notNull(),
+  notes: text(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  foreignKey({columns:[table.organizationId, table.batchId], foreignColumns:[monitoredBatches.organizationId, monitoredBatches.id]}),
+  index("batch_actions_org_batch").on(table.organizationId, table.batchId),
+]);
