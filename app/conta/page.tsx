@@ -1,42 +1,51 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { signIn } from "../../auth";
 import { getDatabase } from "../../db/client";
 import { accounts } from "../../db/schema";
-import { googleLinkCookie, googleLinkLifetime, googleLinkProof, googleLoginAvailable } from "../../services/google-login";
+import { googleLinkCookie, googleLinkLifetime, googleLinkProof } from "../../services/google-login";
+import { enabledSocialProviders, isSocialProvider, socialCredentials, socialProviders, type SocialProvider } from "../../services/social-login";
 import { currentSessionToken, requireSession } from "../workspace/session";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Minha conta", robots: { index: false, follow: false } };
 
-async function linkGoogle() {
+async function linkProvider(provider: SocialProvider) {
   "use server";
-  if (!googleLoginAvailable()) notFound();
+  if (!isSocialProvider(provider) || !socialCredentials(provider)) notFound();
   await requireSession();
   const token = await currentSessionToken();
   const secret = process.env.AUTH_SECRET;
   if (!token || !secret) notFound();
   const secure = new URL(process.env.AUTH_URL!).protocol === "https:";
   const expires = Date.now() + googleLinkLifetime * 1000;
-  (await cookies()).set(googleLinkCookie, googleLinkProof(token, secret, expires), {
-    httpOnly: true, secure, sameSite: "lax", path: "/api/auth/callback/google", maxAge: googleLinkLifetime,
+  (await cookies()).set(googleLinkCookie + "-" + provider, googleLinkProof(token, secret, expires, provider), {
+    httpOnly: true, secure, sameSite: "lax", path: "/api/auth/callback/" + provider, maxAge: googleLinkLifetime,
   });
-  await signIn("google", { redirectTo: "/conta" });
+  await signIn(provider, { redirectTo: "/conta" });
 }
 
 export default async function AccountPage() {
-  if (!googleLoginAvailable()) notFound();
+  const providers = enabledSocialProviders();
+  if (!providers.length) notFound();
   const {user} = await requireSession();
-  const [linked] = await getDatabase().select({id:accounts.providerAccountId}).from(accounts)
-    .where(and(eq(accounts.userId, user.id), eq(accounts.provider, "google"))).limit(1);
+  const linked = new Set((await getDatabase().select({provider:accounts.provider}).from(accounts)
+    .where(eq(accounts.userId, user.id))).map(account => account.provider));
   return <main className="wrap section"><div className="card access">
     <Link href="/workspace">← Voltar ao Expirion</Link>
     <h1>Minha conta</h1>
-    {linked ? <p>Conta Google vinculada. Na próxima vez, você pode escolher <strong>Continuar com Google</strong>.</p> : <>
-      <p>Vincule a conta Google que usa <strong>{user.email}</strong> para entrar na sua conta do Expirion.</p>
-      <form action={linkGoogle}><button className="button" type="submit">Vincular Google</button></form>
-    </>}
+    <p>Vincule os serviços que você quer usar para entrar no Expirion.</p>
+    {providers.map(provider => {
+      const {label} = socialProviders[provider];
+      return <section key={provider} className="mfa-step">
+        <h2>{label}</h2>
+        {linked.has(provider) ? <p>Conta vinculada.</p> : <>
+          {provider === "google" && <p>Selecione a conta Google que usa <strong>{user.email}</strong>.</p>}
+          <form action={linkProvider.bind(null, provider)}><button className="button" type="submit">Vincular {label}</button></form>
+        </>}
+      </section>;
+    })}
   </div></main>;
 }

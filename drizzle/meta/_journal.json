@@ -50,6 +50,13 @@
       "when": 1797609837378,
       "tag": "0006_product_monitoring_custom_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797627071800,
+      "tag": "0007_email_code_and_password",
+      "breakpoints": true
     }
   ]
 }

@@ -56,6 +56,10 @@ As listas exibem a ação Editar para documentos ativos, entidades, solicitaçõ
 
 Para habilitar **Continuar com Google**, configure `AUTH_GOOGLE_ID` e `AUTH_GOOGLE_SECRET` no ambiente correspondente. No cliente OAuth do tipo Aplicativo da Web, registre `https://expirion.cloud/api/auth/callback/google` para produção. Use credenciais separadas para ambientes de teste. Usuários existentes podem iniciar o vínculo em **Minha conta → Vincular Google**, usando o mesmo e-mail e uma sessão verificada.
 
+Para habilitar Microsoft e Facebook, registre os callbacks `https://expirion.cloud/api/auth/callback/microsoft-entra-id` e `https://expirion.cloud/api/auth/callback/facebook` nos respectivos aplicativos web e configure as variáveis indicadas em `.env.example`. O cliente Microsoft aceita contas pessoais e corporativas quando registrado para esse público. Microsoft e Facebook são vinculados pela página **Minha conta**, após o acesso inicial por e-mail ou Google.
+
+Para trocar os links de acesso por códigos de e-mail e disponibilizar e-mail e senha, aplique `0007_email_code_and_password` e conceda `SELECT, INSERT, UPDATE, DELETE` sobre `email_access_codes` e `SELECT, INSERT, UPDATE` sobre `user_passwords` ao papel de runtime. Ative `EMAIL_CODE_ENABLED=true` com o Resend configurado. A senha é definida ou redefinida por código. A redefinição encerra as sessões anteriores.
+
 O projeto docguard usa a raiz do repositório, o preset Next.js, Node.js 22 e pnpm 11.25.0 com lockfile congelado. Os comandos estão em vercel.json. A integração Git publica a partir do conteúdo versionado.
 
 Configure as variáveis por ambiente. Para habilitar o login num ambiente autenticado, use DATABASE_URL de um banco dedicado, AUTH_SECRET exclusivo, AUTH_URL com a origem HTTPS desse ambiente e o remetente e a chave Resend correspondentes. Execute pnpm db:migrate separadamente com a conexão direta do mesmo banco. A conexão direta de migração não é usada pelo runtime. A landing e a demo podem rodar sem as credenciais de autenticação.

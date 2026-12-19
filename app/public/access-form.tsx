@@ -7,14 +7,15 @@ import { findCommercialPlan, registrationPath } from "../../domain/commercial-pl
 import { passkeyOrigin } from "../../services/passkey-config";
 import { PasskeyButton } from "../passkeys/passkey-button";
 import { mfaRequired } from "../workspace/session";
-import { googleLoginAvailable } from "../../services/google-login";
+import { enabledSocialProviders, isSocialProvider, socialCredentials, socialProviders, type SocialProvider } from "../../services/social-login";
+import { emailCodeEnabled } from "../../services/email-access";
 
 const emailSchema = z.email().max(254);
 
-async function continueWithGoogle(planId?: string) {
+async function continueWithProvider(provider: SocialProvider, planId?: string) {
   "use server";
-  if (!authAvailable() || !googleLoginAvailable()) redirect("/login");
-  await signIn("google", { redirectTo: registrationPath("/workspace", planId) });
+  if (!authAvailable() || !isSocialProvider(provider) || !socialCredentials(provider)) redirect("/login");
+  await signIn(provider, { redirectTo: registrationPath("/workspace", planId) });
 }
 
 async function requestAccess(mode: "login" | "cadastro", planId: string | undefined, formData: FormData) {
@@ -42,31 +43,35 @@ export function AccessForm({ mode, planId, error }: {
 }) {
   const signup = mode === "cadastro";
   const plan = findCommercialPlan(planId);
-  const google = googleLoginAvailable();
+  const providers = enabledSocialProviders().filter(provider => !signup || provider === "google");
+  const codes = emailCodeEnabled();
   return <main className="wrap section"><div className="card access">
     <Link href={signup && plan ? "/precos" : "/"}>← {signup && plan ? "Ver planos" : "Página inicial"}</Link>
     <h1>{signup ? "Crie sua conta no Expirion" : "Entrar no Expirion"}</h1>
-    {signup && <p>{google ? "Continue com Google ou use seu e-mail para criar a conta." : "Confirme seu e-mail, configure o autenticador e cadastre sua empresa."}</p>}
+    {signup && <p>{providers.length ? "Continue com Google ou use seu e-mail para criar a conta." : "Confirme seu e-mail para criar sua conta e cadastrar sua empresa."}</p>}
     {signup && plan && <p className="access-plan">Plano de interesse <strong>{plan.name}</strong>. O cadastro não gera cobrança.</p>}
     {authAvailable() ? <>
-      {google && <form className="workspace-actions" action={continueWithGoogle.bind(null, plan?.id)}>
-        <button className="button" type="submit">Continuar com Google</button>
-      </form>}
+      {providers.map(provider => <form key={provider} className="workspace-actions" action={continueWithProvider.bind(null, provider, plan?.id)}>
+        <button className="button" type="submit">{"Continuar com " + socialProviders[provider].label}</button>
+      </form>)}
       {!signup && passkeyOrigin() && <section className="mfa-step">
         <p>Já cadastrou uma passkey? Use a digital, o rosto ou o PIN do seu dispositivo.</p>
         <PasskeyButton />
       </section>}
-      {!signup && <p>{mfaRequired()
+      {!signup && !codes && <p>{mfaRequired()
         ? "Para entrar por e-mail, abra o link de acesso e digite o código do aplicativo autenticador. O link vale por 15 minutos."
         : "Para entrar por e-mail, solicite um link de acesso válido por 15 minutos."}</p>}
       {error && <p role="alert">{error === "OAuthAccountNotLinked"
-        ? "Entre com o e-mail ou a passkey que você já usa e escolha Vincular Google na área da conta."
-        : error === "invalid" ? "Informe um endereço de e-mail válido." : "Não foi possível concluir o acesso. Tente novamente ou solicite um link por e-mail."}</p>}
-      <form action={requestAccess.bind(null, mode, plan?.id)} className="access-form">
+        ? "Entre com seu e-mail e vincule o provedor escolhido em Minha conta."
+        : error === "invalid" ? "Informe um endereço de e-mail válido." : "Não foi possível concluir o acesso. Tente novamente ou escolha o acesso por e-mail."}</p>}
+      {codes ? <div className="workspace-actions">
+        <Link className="quiet-button" href={signup ? "/codigo?finalidade=cadastro" + (plan ? "&plano=" + plan.id : "") : "/codigo"}>Receber código por e-mail</Link>
+        {!signup && <Link className="quiet-button" href="/codigo?metodo=senha">Entrar com e-mail e senha</Link>}
+      </div> : <form action={requestAccess.bind(null, mode, plan?.id)} className="access-form">
         <label htmlFor="email">E-mail</label>
         <input id="email" name="email" type="email" autoComplete="email" required maxLength={254} />
         <button className="button" type="submit">{signup ? "Enviar link de cadastro" : "Enviar link de acesso"}</button>
-      </form>
+      </form>}
     </> : <><p>O acesso por e-mail ainda não está configurado neste ambiente.</p><Link className="button" href="/demo">Abrir demonstração</Link></>}
     <p className="access-switch">{signup ? "Já tem conta? " : "Ainda não tem conta? "}
       <Link href={signup ? "/login" : "/cadastro"}>{signup ? "Entrar" : "Criar conta"}</Link>

@@ -135,3 +135,9 @@
 
 - O cadastro e o login oferecem Google quando o cliente OAuth está configurado. Uma conta existente usa Minha conta para vincular explicitamente o Google à sessão verificada.
 - Lint, TypeScript e 20 testes passaram. O vínculo foi testado quanto à sessão e à expiração da solicitação. A validação com o Google aguarda as credenciais OAuth.
+
+## Opções de acesso
+
+- A produção desativou passkeys e a exigência do aplicativo autenticador. O piloto Google permanece disponível.
+- O código adiciona Microsoft e Facebook com vínculo a uma sessão existente e credenciais separadas. E-mail passa a oferecer código de uso único e senha com recuperação por código, sob EMAIL_CODE_ENABLED.
+- A migração 0007, as permissões do runtime e as credenciais dos provedores externos precedem a ativação. Os testes locais confirmaram consumo único, redefinição da senha e revogação da sessão anterior.

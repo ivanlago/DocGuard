@@ -173,6 +173,21 @@ export const authEmailLimits = pgTable("auth_email_limits", {
   count: integer().notNull(),
 }, (table) => [index("auth_email_limits_expires_idx").on(table.expiresAt)]);
 
+export const emailAccessCodes = pgTable("email_access_codes", {
+  id: text().primaryKey(),
+  email: text().notNull(),
+  purpose: text({ enum: ["login", "cadastro", "senha"] }).notNull(),
+  digest: text().notNull(),
+  attempts: integer().notNull().default(0),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (table) => [index("email_access_codes_expires_idx").on(table.expiresAt)]);
+
+export const userPasswords = pgTable("user_passwords", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  digest: text().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const productMonitoring = pgTable("product_monitoring", {
   organizationId: uuid("organization_id").primaryKey().references(() => organizations.id),
   enabled: boolean().notNull().default(false),

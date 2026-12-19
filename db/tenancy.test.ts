@@ -11,6 +11,7 @@ import { createOrganization, getOrganizationOverview, listOrganizations } from "
 
 import { mutateWorkspace, readAudit, readInventory, withManagedWorkspace } from "../services/workspace";
 import { monitoringEnabled, mutateProductMonitoring, readProductMonitoring } from "../services/product-monitoring";
+import { enterWithPassword, issueEmailCode, redeemEmailCode } from "../services/email-access";
 
 const client = new PGlite();
 const db = drizzle(client);
@@ -30,6 +31,25 @@ beforeAll(async () => {
 afterAll(() => client.close());
 
 const input = { name: "Empresa Exemplo", country: "BR", timezone: "America/Bahia", currency: "BRL", locale: "pt-BR" };
+
+it("consome códigos uma vez e permite definir senha com prova de posse do e-mail", async () => {
+  const email = "credenciais@example.test";
+  const secret = "segredo de teste do acesso";
+  const lifetime = 60;
+  let code = "";
+  const collect = async (_email: string, sent: string) => { code = sent; };
+  const signup = await issueEmailCode(db,email,"cadastro",secret,collect);
+  await expect(redeemEmailCode(db,signup,"login",code,secret,lifetime)).resolves.toBeNull();
+  const first = await redeemEmailCode(db,signup,"cadastro",code,secret,lifetime);
+  expect(first).toBeTruthy();
+  await expect(redeemEmailCode(db,signup,"cadastro",code,secret,lifetime)).resolves.toBeNull();
+  const reset = await issueEmailCode(db,email,"senha",secret,collect);
+  const password = "Uma senha longa para testes";
+  await expect(redeemEmailCode(db,reset,"senha",code,secret,lifetime,password)).resolves.toEqual(expect.any(String));
+  await expect(enterWithPassword(db,email,"Uma senha longa incorreta",secret,lifetime)).resolves.toBeNull();
+  await expect(enterWithPassword(db,email,password,secret,lifetime)).resolves.toEqual(expect.any(String));
+  expect((await db.select().from(sessions)).some(row => row.sessionToken === first)).toBe(false);
+});
 
 it("isola validade de lotes por empresa e separa encerramento da validade", async () => {
   const [{id: manager}, {id: outsider}] = await db.insert(users).values([
