@@ -45,12 +45,20 @@ export function AccessForm({ mode, planId, error }: {
   const plan = findCommercialPlan(planId);
   const providers = enabledSocialProviders().filter(provider => !signup || provider === "google");
   const codes = emailCodeEnabled();
+  const accountNotLinked = error === "OAuthAccountNotLinked";
   return <main className="wrap section"><div className="card access">
     <Link href={signup && plan ? "/precos" : "/"}>← {signup && plan ? "Ver planos" : "Página inicial"}</Link>
     <h1>{signup ? "Crie sua conta no Expirion" : "Entrar no Expirion"}</h1>
     {signup && <p>{providers.length ? "Continue com Google ou use seu e-mail para criar a conta." : "Confirme seu e-mail para criar sua conta e cadastrar sua empresa."}</p>}
     {signup && plan && <p className="access-plan">Plano de interesse <strong>{plan.name}</strong>. O cadastro não gera cobrança.</p>}
     {authAvailable() ? <>
+      {accountNotLinked && <div role="alert" className="mfa-step">
+        <strong>Esse login ainda não está vinculado no Expirion.</strong>
+        <p>{signup ? "Confirme seu e-mail com um código para criar a conta. " : "Entre com o e-mail já cadastrado no Expirion. "}Depois, abra <strong>Minha conta</strong> para vincular o provedor.</p>
+        {codes && <Link className="button" href={signup ? registrationPath("/codigo", plan?.id, {finalidade:"cadastro"}) : "/codigo"}>
+          {signup ? "Criar conta com código por e-mail" : "Entrar com código por e-mail"}
+        </Link>}
+      </div>}
       {providers.map(provider => <form key={provider} className="workspace-actions" action={continueWithProvider.bind(null, provider, plan?.id)}>
         <button className="button" type="submit">{"Continuar com " + socialProviders[provider].label}</button>
       </form>)}
@@ -61,11 +69,11 @@ export function AccessForm({ mode, planId, error }: {
       {!signup && !codes && <p>{mfaRequired()
         ? "Para entrar por e-mail, abra o link de acesso e digite o código do aplicativo autenticador. O link vale por 15 minutos."
         : "Para entrar por e-mail, solicite um link de acesso válido por 15 minutos."}</p>}
-      {error && <p role="alert">{error === "OAuthAccountNotLinked"
-        ? "Entre com seu e-mail e vincule o provedor escolhido em Minha conta."
-        : error === "invalid" ? "Informe um endereço de e-mail válido." : "Não foi possível concluir o acesso. Tente novamente ou escolha o acesso por e-mail."}</p>}
+      {error && !accountNotLinked && <p role="alert">{error === "invalid"
+        ? "Informe um endereço de e-mail válido."
+        : "Não foi possível concluir o acesso. Tente novamente ou escolha o acesso por e-mail."}</p>}
       {codes ? <div className="workspace-actions">
-        <Link className="quiet-button" href={signup ? "/codigo?finalidade=cadastro" + (plan ? "&plano=" + plan.id : "") : "/codigo"}>Receber código por e-mail</Link>
+        {!accountNotLinked && <Link className="quiet-button" href={signup ? "/codigo?finalidade=cadastro" + (plan ? "&plano=" + plan.id : "") : "/codigo"}>Receber código por e-mail</Link>}
         {!signup && <Link className="quiet-button" href="/codigo?metodo=senha">Entrar com e-mail e senha</Link>}
       </div> : <form action={requestAccess.bind(null, mode, plan?.id)} className="access-form">
         <label htmlFor="email">E-mail</label>

@@ -137,6 +137,8 @@
 
 ## Acesso com Google
 
+- Vinculação automática do Gmail após validação do perfil Google e do e-mail já verificado no Expirion. O vínculo é gravado pelo identificador Google, em transação, preservando vínculos existentes. Endereços de outros domínios passam pela confirmação por código no primeiro acesso.
+
 - O cadastro e o login oferecem Google quando o cliente OAuth está configurado. Uma conta existente usa Minha conta para vincular explicitamente o Google à sessão verificada.
 - Lint, TypeScript e 20 testes passaram. O vínculo foi testado quanto à sessão e à expiração da solicitação. A validação com o Google aguarda as credenciais OAuth.
 

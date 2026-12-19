@@ -69,7 +69,7 @@ As listas exibem a ação Editar para documentos ativos, entidades, solicitaçõ
 
 ## Deploy na Vercel
 
-Para habilitar **Continuar com Google**, configure `AUTH_GOOGLE_ID` e `AUTH_GOOGLE_SECRET` no ambiente correspondente. No cliente OAuth do tipo Aplicativo da Web, registre `https://expirion.cloud/api/auth/callback/google` para produção. Use credenciais separadas para ambientes de teste. Usuários existentes podem iniciar o vínculo em **Minha conta → Vincular Google**, usando o mesmo e-mail e uma sessão verificada.
+Para habilitar **Continuar com Google**, configure `AUTH_GOOGLE_ID` e `AUTH_GOOGLE_SECRET` no ambiente correspondente. No cliente OAuth do tipo Aplicativo da Web, registre `https://expirion.cloud/api/auth/callback/google` para produção. Use credenciais separadas para ambientes de teste. No primeiro login, um Gmail confirmado pelo Google é vinculado automaticamente a um cadastro já verificado com o mesmo endereço. Para outros domínios, confirme o e-mail por código e vincule o Google em **Minha conta**. Os acessos seguintes usam o identificador da conta Google.
 
 Para habilitar Microsoft e Facebook, registre os callbacks `https://expirion.cloud/api/auth/callback/microsoft-entra-id` e `https://expirion.cloud/api/auth/callback/facebook` nos respectivos aplicativos web e configure as variáveis indicadas em `.env.example`. O cliente Microsoft aceita contas pessoais e corporativas quando registrado para esse público. Microsoft e Facebook são vinculados pela página **Minha conta**, após o acesso inicial por e-mail ou Google.
 

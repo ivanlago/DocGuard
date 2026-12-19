@@ -10,7 +10,7 @@ import { z } from "zod";
 import { getDatabase } from "./db/client";
 import { accounts, sessions, users, verificationTokens } from "./db/schema";
 import { reserveLoginEmail } from "./services/auth-email-limit";
-import { googleLinkCookie, validGoogleLink } from "./services/google-login";
+import { googleLinkCookie, linkVerifiedGmail, validGoogleLink, verifiedGmailAddress } from "./services/google-login";
 import { isSocialProvider, socialCredentials } from "./services/social-login";
 import { readMfaSession } from "./services/mfa";
 import { emailCodeEnabled } from "./services/email-access";
@@ -143,7 +143,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth((request) => {
           const linked = await adapter.getUserByAccount!({ provider: account.provider, providerAccountId: account.providerAccountId });
           if (!token || !current || current.session.expires <= new Date()) {
             if (proof) return false;
-            if (linked || social === "google") return true;
+            if (linked) return true;
+            if (social === "google") {
+              const gmail = verifiedGmailAddress(profile,account.providerAccountId);
+              if (gmail && gmail === user.email) {
+                const existing = await adapter.getUserByEmail!(gmail);
+                if (!existing || await linkVerifiedGmail(database,gmail,account.providerAccountId)) return true;
+              }
+            }
             return "/login?error=OAuthAccountNotLinked";
           }
           if (linked) return linked.id === current.user.id;

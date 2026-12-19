@@ -15,9 +15,23 @@ import { enterWithPassword, issueEmailCode, redeemEmailCode } from "../services/
 import { recordBatchNotices } from "../services/batch-notices";
 import { saveMonitoringFile } from "../services/monitoring-files";
 import { batchImportHeader, parseBatchCsv } from "../services/batch-import";
+import { linkVerifiedGmail } from "../services/google-login";
 
 const client = new PGlite();
 const db = drizzle(client);
+
+it("vincula o Google somente a um cadastro verificado e preserva o vínculo existente", async () => {
+  await db.insert(users).values([
+    {email:"gmail-link-test@gmail.com",emailVerified:new Date()},
+    {email:"gmail-unverified-test@gmail.com"},
+    {email:"gmail-other-test@gmail.com",emailVerified:new Date()},
+  ]);
+  await expect(linkVerifiedGmail(db,"gmail-unverified-test@gmail.com","test-sub-1")).resolves.toBe(false);
+  await expect(linkVerifiedGmail(db,"gmail-link-test@gmail.com","test-sub-1")).resolves.toBe(true);
+  await expect(linkVerifiedGmail(db,"gmail-link-test@gmail.com","test-sub-1")).resolves.toBe(true);
+  await expect(linkVerifiedGmail(db,"gmail-link-test@gmail.com","test-sub-2")).resolves.toBe(false);
+  await expect(linkVerifiedGmail(db,"gmail-other-test@gmail.com","test-sub-1")).resolves.toBe(false);
+});
 let alice: string;
 let bob: string;
 
