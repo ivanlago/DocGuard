@@ -1,0 +1,1 @@
+ALTER TABLE "batch_notices" ADD COLUMN "webhook_sent_at" timestamp with time zone;

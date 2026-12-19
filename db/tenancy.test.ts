@@ -14,6 +14,7 @@ import { monitoringEnabled, mutateProductMonitoring, readProductMonitoring } fro
 import { enterWithPassword, issueEmailCode, redeemEmailCode } from "../services/email-access";
 import { recordBatchNotices } from "../services/batch-notices";
 import { saveMonitoringFile } from "../services/monitoring-files";
+import { batchImportHeader, parseBatchCsv } from "../services/batch-import";
 
 const client = new PGlite();
 const db = drizzle(client);
@@ -66,6 +67,7 @@ it("isola validade de lotes por empresa e separa encerramento da validade", asyn
   await expect(mutateProductMonitoring(db,manager,owner.id,product)).rejects.toThrow();
   await expect(mutateProductMonitoring(db,outsider,owner.id,{action:"toggle",enabled:"true"})).resolves.toBeUndefined();
   await mutateProductMonitoring(db,manager,owner.id,{action:"toggle",enabled:"true"});
+  await mutateProductMonitoring(db,manager,owner.id,{action:"email-alerts",enabled:"true"});
   await mutateProductMonitoring(db,outsider,other.id,{action:"toggle",enabled:"true"});
   const productId = await mutateProductMonitoring(db,manager,owner.id,product);
   await mutateProductMonitoring(db,manager,owner.id,{action:"category",name:"Insumos",alertDays:"30,14"});
@@ -112,11 +114,19 @@ it("isola validade de lotes por empresa e separa encerramento da validade", asyn
   ]));
   expect(data.categories).toEqual([expect.objectContaining({name:"Insumos",alertDays:[30,14]})]);
   expect(data.notices.map(notice => notice.threshold).sort()).toEqual([-1,0]);
+  expect(data.notices.every(notice => notice.mailState === "pending")).toBe(true);
   expect(data.files).toEqual([expect.objectContaining({batchId:id,name:"evidencia.pdf"})]);
   await expect(mutateProductMonitoring(db,manager,owner.id,{...batch,id})).rejects.toThrow();
   await mutateProductMonitoring(db,manager,owner.id,{action:"toggle",enabled:"false"});
   await expect(monitoringEnabled(db,owner.id)).resolves.toBe(false);
   expect((await readProductMonitoring(db,other)).batches).toEqual([]);
+});
+
+it("valida o CSV de lotes com células delimitadas e rejeita linhas incompletas", () => {
+  expect(parseBatchCsv(`\uFEFF${batchImportHeader}\r\nP1;A01;2030-12-31;;"São Paulo; Anexo"\r\n`)).toEqual([
+    {internalCode:"P1",code:"A01",expiryDate:"2030-12-31",manufacturedOn:"",branch:"São Paulo; Anexo"},
+  ]);
+  expect(() => parseBatchCsv(`${batchImportHeader}\nP1;A01;2030-12-31`)).toThrow();
 });
 
 describe("persistência multiempresa", () => {

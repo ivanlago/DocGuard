@@ -85,6 +85,20 @@
       "when": 1797659556847,
       "tag": "0011_batch_notice_history",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797661665190,
+      "tag": "0012_label_readings_and_notice_delivery",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797661787708,
+      "tag": "0013_batch_notice_webhooks",
+      "breakpoints": true
     }
   ]
 }

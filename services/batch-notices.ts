@@ -32,7 +32,8 @@ export async function recordBatchNotices<T extends PgQueryResultHKT>(db: PgDatab
         const remaining = daysBetween(today,batch.expiryDate);
         const rules = batch.batchRules ?? batch.productRules ?? batch.categoryRules ?? defaultAlertDays;
         const threshold = rules.findLast(days => remaining <= days);
-        const item = {organizationId:target.id,batchId:batch.id,expiryDate:batch.expiryDate,createdAt:now};
+        const item = {organizationId:target.id,batchId:batch.id,expiryDate:batch.expiryDate,createdAt:now,
+          mailState:settings.emailAlerts ? "pending" as const : null};
         if (threshold !== undefined) pending.push({...item,threshold});
         if (remaining < 0 && !acted.has(batch.id)) pending.push({...item,threshold:-1});
       }

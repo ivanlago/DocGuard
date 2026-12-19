@@ -3,12 +3,14 @@ import { notFound, redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { getDatabase } from "../../../db/client";
 import { productCopy as copy } from "../../../domain/product-monitoring-copy";
+import { batchImportHeader, importBatchCsv } from "../../../services/batch-import";
 import { saveMonitoringFile } from "../../../services/monitoring-files";
 import { defaultAlertDays, dispositions, filterMonitoredBatches, mutateProductMonitoring, readProductMonitoring } from "../../../services/product-monitoring";
 import type { BatchFilters } from "../../../services/product-monitoring";
 import { documentLabels, WorkspaceInputError } from "../../../services/workspace";
 import { requireSession } from "../session";
 import { civilDate, DataTable, EditPanel, Field } from "./fields";
+import { LabelReview } from "./label-review";
 
 type Search = BatchFilters & { produto?:string; lote?:string; resultado?:string };
 type Data = Awaited<ReturnType<typeof readProductMonitoring>>;
@@ -59,6 +61,21 @@ async function uploadFile(organizationId: string, kind: "product" | "batch", par
   redirect(path + "&resultado=salvo#arquivos");
 }
 
+async function importBatches(organizationId:string,form:FormData) {
+  "use server";
+  const {user} = await requireSession();
+  const path = "/workspace/" + organizationId + "/produtos";
+  let saved;
+  try {
+    saved = await importBatchCsv(user.id,organizationId,form.get("csv"));
+  } catch (error) {
+    if (error instanceof WorkspaceInputError || error instanceof ZodError) redirect(path + "?resultado=importacao-invalida#importacao");
+    throw error;
+  }
+  if (!saved) notFound();
+  redirect(path + "?resultado=salvo");
+}
+
 export function ProductModule({id,data,search,timezone}: {id:string;data:Data;search:Search;timezone:string}) {
   const path = "/workspace/" + id + "/produtos";
   const save = saveProductModule.bind(null,id);
@@ -84,6 +101,15 @@ export function ProductModule({id,data,search,timezone}: {id:string;data:Data;se
     {name:"responsavel", label:copy.responsible, value:responsavel, options:[...people]},
   ];
   return <>
+    {process.env.PRODUCT_ALERT_EMAIL_ENABLED === "true" && <section className="card panel">
+      <h2>{copy.noticeEmail}</h2><p>{copy.noticeEmailHelp}</p>
+      <form action={save}>
+        <input name="action" type="hidden" value="email-alerts" />
+        <button className="quiet-button" name="enabled" value={String(!data.emailAlerts)}>
+          {data.emailAlerts ? copy.disableEmail : copy.enableEmail}
+        </button>
+      </form>
+    </section>}
     <div className="metrics dashboard-metrics">
       {[[copy.monitored,active.length],[copy.valid,valid],[copy.upcoming,soon],[copy.expired,expired],
         [copy.pending,active.filter(batch => batch.status === "expired" && !acted.has(batch.id)).length],
@@ -131,9 +157,10 @@ export function ProductModule({id,data,search,timezone}: {id:string;data:Data;se
       <p>{copy.batchFields.referenceQuantity} · {selected.referenceQuantity ?? "—"} {selected.referenceQuantity && products.get(selected.productId)?.unit}</p>
       {selected.documentId && <p>{copy.linkedDocument} · {documents.get(selected.documentId)}</p>}
       <h3>{copy.noticeHistory}</h3>
-      <DataTable headers={[copy.recordedAt,copy.date,copy.criticality]} empty={copy.noNotices}
+      <DataTable headers={[copy.recordedAt,copy.date,copy.criticality,copy.delivery]} empty={copy.noNotices}
         rows={data.notices.filter(notice => notice.batchId === selected.id).map(notice => ({id:notice.id,cells:[
           dateTime.format(notice.createdAt),civilDate(notice.expiryDate),notice.threshold === -1 ? copy.escalated : notice.threshold,
+          notice.mailState ? copy.deliveryState[notice.mailState] : "—",
         ]}))} />
       <h3>{copy.actions}</h3>
       <DataTable headers={[copy.lastAction,copy.responsible,copy.batchFields.notes,copy.supportingDocument]} empty={copy.emptyActions}
@@ -185,6 +212,15 @@ export function ProductModule({id,data,search,timezone}: {id:string;data:Data;se
     {editingProduct && !selected && <MonitoringFiles path={path} organizationId={id} parentId={editingProduct.id} kind="product"
       files={data.files.filter(file => file.productId === editingProduct.id)} canUpload />}
     {search.resultado === "arquivo-invalido" && <p role="alert">{copy.fileError}</p>}
+    {products.size > 0 && <section className="card panel" id="importacao">
+      <h2>{copy.batchImport}</h2><p>{copy.batchImportHelp}</p>
+      <p><code>{batchImportHeader}</code></p>
+      {search.resultado === "importacao-invalida" && <p role="alert">{copy.importError}</p>}
+      <form action={importBatches.bind(null,id)} className="module-form">
+        <Field name="csv" label={copy.csvFile}><input name="csv" type="file" accept=".csv,text/csv" required /></Field>
+        <button className="button">{copy.batchImport}</button>
+      </form>
+    </section>}
     <section className="card panel"><h2>{copy.products}</h2>
       <DataTable headers={[copy.product,copy.productFields.category,copy.open]} empty={copy.noProducts}
         rows={data.products.map(product => ({id:product.id,cells:[product.name,product.category,
@@ -218,6 +254,8 @@ function MonitoringFiles({path, organizationId, parentId, kind, files, canUpload
     <h3>{title}</h3>
     {!!files.length && <ul>{files.map(file => <li key={file.id}>
       <a href={path + "/arquivos/" + file.id}>{file.name}</a>
+      {process.env.PRODUCT_LABEL_OCR_ENABLED === "true" && !!process.env.OPENAI_API_KEY && file.mediaType.startsWith("image/")
+        && <LabelReview endpoint={path + "/arquivos/" + file.id + "/leitura"} />}
     </li>)}</ul>}
     {canUpload && <form action={uploadFile.bind(null,organizationId,kind,parentId)} className="module-form">
       <Field name="file" label={title}>

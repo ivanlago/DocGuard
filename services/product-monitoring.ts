@@ -23,6 +23,7 @@ const alertDays = z.string().trim().max(100)
 
 const inputSchema = z.discriminatedUnion("action", [
   z.object({action:z.literal("toggle"), enabled:z.enum(["true", "false"])}),
+  z.object({action:z.literal("email-alerts"), enabled:z.enum(["true", "false"])}),
   z.object({action:z.literal("category"), name:required, alertDays}),
   z.object({
     action:z.literal("product"), id:z.uuid().optional(), name:required, category:required, subcategory:optional,
@@ -60,7 +61,8 @@ export async function mutateProductMonitoring<T extends PgQueryResultHKT>(db: Pg
       targetId = organizationId;
     } else {
       const [settings] = await tx.select().from(productMonitoring)
-        .where(eq(productMonitoring.organizationId, organizationId)).for("share");
+        .where(eq(productMonitoring.organizationId, organizationId))
+        .for(input.action === "email-alerts" ? "update" : "share");
       if (!settings?.enabled) throw new WorkspaceInputError();
       if ((input.action === "batch" || input.action === "disposition") && input.documentId) {
         const [document] = await tx.select({id:documents.id}).from(documents).where(and(
@@ -73,7 +75,11 @@ export async function mutateProductMonitoring<T extends PgQueryResultHKT>(db: Pg
           if (existing?.documentId !== input.documentId) throw new WorkspaceInputError();
         }
       }
-      if (input.action === "category") {
+      if (input.action === "email-alerts") {
+        await tx.update(productMonitoring).set({emailAlerts:input.enabled === "true"})
+          .where(eq(productMonitoring.organizationId,organizationId));
+        targetId = organizationId;
+      } else if (input.action === "category") {
         const { name, alertDays } = input;
         await tx.insert(monitoredProductCategories).values({organizationId,name,alertDays})
           .onConflictDoUpdate({target:[monitoredProductCategories.organizationId,monitoredProductCategories.name],set:{alertDays}});
@@ -129,7 +135,7 @@ export async function mutateProductMonitoring<T extends PgQueryResultHKT>(db: Pg
 
 export async function readProductMonitoring(db: Database, organization: {id:string; timezone:string; expiryWindow:number}) {
   const {id} = organization;
-  const [products, batches, people, actions, categories, organizationDocuments, files, notices] = await Promise.all([
+  const [products, batches, people, actions, categories, organizationDocuments, files, notices, settings] = await Promise.all([
     db.select().from(monitoredProducts).where(eq(monitoredProducts.organizationId,id)).orderBy(asc(monitoredProducts.name)),
     db.select().from(monitoredBatches).where(eq(monitoredBatches.organizationId,id)).orderBy(asc(monitoredBatches.expiryDate)),
     db.select({id:users.id,name:users.name,email:users.email}).from(memberships)
@@ -138,14 +144,16 @@ export async function readProductMonitoring(db: Database, organization: {id:stri
     db.select().from(monitoredProductCategories).where(eq(monitoredProductCategories.organizationId,id)).orderBy(asc(monitoredProductCategories.name)),
     db.select({id:documents.id,title:documents.title,archivedAt:documents.archivedAt}).from(documents)
       .where(eq(documents.organizationId,id)).orderBy(asc(documents.title)),
-    db.select({id:monitoringFiles.id,name:monitoringFiles.name,productId:monitoringFiles.productId,batchId:monitoringFiles.batchId})
+    db.select({id:monitoringFiles.id,name:monitoringFiles.name,mediaType:monitoringFiles.mediaType,productId:monitoringFiles.productId,batchId:monitoringFiles.batchId})
       .from(monitoringFiles).where(eq(monitoringFiles.organizationId,id)).orderBy(desc(monitoringFiles.createdAt)),
     db.select().from(batchNotices).where(eq(batchNotices.organizationId,id)).orderBy(desc(batchNotices.createdAt)),
+    db.select({emailAlerts:productMonitoring.emailAlerts}).from(productMonitoring).where(eq(productMonitoring.organizationId,id)),
   ]);
   const byProduct = new Map(products.map(product => [product.id, product]));
   const categoryAlerts = new Map(categories.map(category => [category.name, category.alertDays]));
   const today = localDate(new Date(),organization.timezone);
-  return { products, people, actions, categories, documents:organizationDocuments, files, notices, today, batches: batches.map(batch => {
+  return { products, people, actions, categories, documents:organizationDocuments, files, notices,
+    emailAlerts:settings[0]?.emailAlerts === true, today, batches: batches.map(batch => {
     const days = daysBetween(today,batch.expiryDate);
     const product = byProduct.get(batch.productId);
     const rules = batch.alertDays ?? product?.alertDays ?? categoryAlerts.get(product?.category ?? "") ?? defaultAlertDays;

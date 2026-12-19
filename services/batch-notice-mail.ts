@@ -1,0 +1,53 @@
+import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { getDatabase } from "../db/client";
+import { batchNotices, memberships, monitoredBatches, productMonitoring, users } from "../db/schema";
+
+export async function sendBatchNoticeMail(db:ReturnType<typeof getDatabase>, now = new Date()) {
+  const key = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM;
+  const appUrl = process.env.AUTH_URL;
+  if (!key || !from || !appUrl || process.env.PRODUCT_ALERT_EMAIL_ENABLED !== "true") return 0;
+  const pending = await db.select({notice:batchNotices,batch:monitoredBatches,enabled:productMonitoring.enabled,emailAlerts:productMonitoring.emailAlerts})
+    .from(batchNotices).innerJoin(monitoredBatches,and(eq(monitoredBatches.id,batchNotices.batchId),
+      eq(monitoredBatches.organizationId,batchNotices.organizationId)))
+    .innerJoin(productMonitoring,eq(productMonitoring.organizationId,batchNotices.organizationId))
+    .where(eq(batchNotices.mailState,"pending")).orderBy(asc(batchNotices.createdAt)).limit(12);
+  let sent = 0;
+  for (const {notice,batch,enabled,emailAlerts} of pending) {
+    const scope = and(eq(batchNotices.id,notice.id),eq(batchNotices.mailState,"pending"));
+    const finish = (mailState:"sent" | "failed" | "skipped") => db.update(batchNotices)
+      .set({mailState,mailSentAt:mailState === "sent" ? now : null}).where(scope);
+    if (!enabled || !emailAlerts || batch.closedAt || batch.expiryDate !== notice.expiryDate) {
+      await finish("skipped");
+      continue;
+    }
+    if (now.getTime() - notice.createdAt.getTime() >= 20 * 60 * 60 * 1000) {
+      await finish("failed");
+      continue;
+    }
+    const managers = await db.select({id:users.id,email:users.email,role:memberships.role}).from(memberships)
+      .innerJoin(users,eq(users.id,memberships.userId)).where(and(eq(memberships.organizationId,notice.organizationId),
+        isNotNull(users.emailVerified),inArray(memberships.role,["owner","admin"])))
+      .orderBy(asc(users.id));
+    const recipient = (notice.threshold >= 0 ? managers.find(member => member.id === batch.responsibleId) : undefined)
+      ?? managers.find(member => member.role === "owner") ?? managers.find(member => member.role === "admin");
+    if (!recipient) {
+      await finish("skipped");
+      continue;
+    }
+    const path = `/workspace/${notice.organizationId}/produtos?lote=${batch.id}`;
+    const response = await fetch("https://api.resend.com/emails",{
+      method:"POST",signal:AbortSignal.timeout(3000),headers:{Authorization:`Bearer ${key}`,
+        "Content-Type":"application/json","Idempotency-Key":`batch-notice/${notice.id}`},
+      body:JSON.stringify({from,to:[recipient.email],subject:notice.threshold < 0 ? "Expirion — lote vencido sem providência" : "Expirion — alerta de validade",
+        text:`Há um alerta de validade no Expirion. Consulte os detalhes com sua conta: ${new URL(path,appUrl)}`}),
+    }).catch(() => null);
+    if (response?.ok) {
+      await finish("sent");
+      sent++;
+    } else if (response && response.status < 500 && ![409,429].includes(response.status)) {
+      await finish("failed");
+    }
+  }
+  return sent;
+}

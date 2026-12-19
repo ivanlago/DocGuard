@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, date, foreignKey, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, date, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 const timestamps = () => ({
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -192,6 +192,7 @@ export const userPasswords = pgTable("user_passwords", {
 export const productMonitoring = pgTable("product_monitoring", {
   organizationId: uuid("organization_id").primaryKey().references(() => organizations.id),
   enabled: boolean().notNull().default(false),
+  emailAlerts: boolean("email_alerts").notNull().default(false),
 });
 
 export const monitoredProductCategories = pgTable("monitored_product_categories", {
@@ -286,9 +287,19 @@ export const batchNotices = pgTable("batch_notices", {
   batchId: uuid("batch_id").notNull(),
   expiryDate: date("expiry_date").notNull(),
   threshold: integer().notNull(),
+  mailState: text("mail_state",{enum:["pending","sent","failed","skipped"]}),
+  mailSentAt: timestamp("mail_sent_at",{withTimezone:true}),
+  webhookSentAt: timestamp("webhook_sent_at",{withTimezone:true}),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   foreignKey({name:"batch_notices_batch_same_org_fk",columns:[table.organizationId,table.batchId],foreignColumns:[monitoredBatches.organizationId,monitoredBatches.id]}),
   unique("batch_notices_once_per_threshold").on(table.organizationId,table.batchId,table.expiryDate,table.threshold),
   check("batch_notices_threshold_range",sql`${table.threshold} between -1 and 3650`),
 ]);
+
+export const labelReadings = pgTable("label_readings", {
+  fileId: uuid("file_id").notNull().references(() => monitoringFiles.id),
+  sourceVersion: timestamp("source_version",{withTimezone:true}).notNull(),
+  reading: jsonb().notNull(),
+  createdAt: timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
+}, (table) => [primaryKey({columns:[table.fileId,table.sourceVersion]})]);

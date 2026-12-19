@@ -14,6 +14,15 @@ Depois de salvar um produto ou lote, abra seu registro para enviar imagens ou an
 
 Configure `CRON_SECRET` no ambiente de produção para o agendamento diário de `/api/jobs/lotes` às 12h UTC. O procedimento registra no histórico do lote a faixa de alerta alcançada e sinaliza lotes vencidos sem providência. Chamadas repetidas registram cada faixa apenas uma vez por lote e data de validade. O histórico atual é consultado dentro da plataforma.
 
+### Leitura assistida e integrações de lotes
+
+- Aplique também `0012_label_readings_and_notice_delivery` e `0013_batch_notice_webhooks` antes de publicar esta versão. Conceda `SELECT, INSERT` em `label_readings` e acrescente `UPDATE` às permissões de `batch_notices`.
+- Para habilitar leitura assistida de PNG/JPEG, configure `OPENAI_API_KEY` e `PRODUCT_LABEL_OCR_ENABLED=true`. O solicitante é informado de que a imagem será enviada à OpenAI. Os campos sugeridos e a legibilidade estimada ficam vinculados à versão do arquivo. O cadastro continua sujeito à conferência e gravação manual.
+- Para alertas por e-mail, configure o remetente Resend e `PRODUCT_ALERT_EMAIL_ENABLED=true`. Cada organização habilita o envio no módulo. Alertas novos são encaminhados ao responsável com acesso de gestão ou ao proprietário ou administrador. Lotes vencidos sem providência são encaminhados ao proprietário ou administrador. Falhas ficam no histórico. O status de envio aceito representa a aceitação pelo Resend.
+- Para webhooks de alertas, configure `PRODUCT_ALERT_WEBHOOK_URL`, `PRODUCT_ALERT_WEBHOOK_ORGANIZATION_ID` e `PRODUCT_ALERT_WEBHOOK_SECRET`. A URL deve usar HTTPS. O destinatário deve validar `X-Expirion-Signature` com HMAC-SHA256 sobre o cabeçalho `X-Expirion-Timestamp`, um ponto e o corpo bruto. Rejeite timestamps antigos e deduplique pelo `Idempotency-Key` antes de processar. Eventos com erro podem ser reenviados por até 72 horas.
+- A rota `GET /api/v1/empresas/{organizationId}/lotes` exige sessão de gestão, retorna até 100 registros e aceita o `cursor` retornado em `nextCursor`. A resposta concentra os metadados dos lotes e produtos.
+- Em **Importar lotes de produtos existentes**, use o CSV com `codigo_produto;lote;validade;fabricacao;unidade`. A primeira coluna corresponde ao código interno exclusivo de um produto já cadastrado. Use datas `AAAA-MM-DD`. Fabricação e unidade podem ficar vazias. Uma linha inválida desfaz o arquivo inteiro.
+
 Use Node.js 22 e pnpm 11.25.0.
 
 ```sh
