@@ -123,7 +123,8 @@
 - Continuação local nas migrações `0008` a `0011`. Catálogo de categorias por organização, alertas por categoria, produto e lote, filtros compartilhados com o CSV, documentos vinculados, providências personalizadas, arquivos privados e histórico de alertas com agendamento diário.
 - A validação no PostgreSQL embarcado cobre precedência de regras, isolamento de vínculos e anexos, registro de providências e ausência de duplicação no agendamento.
 - Continuação local nas migrações `0012` e `0013`. Leitura assistida de imagens com sugestões revisadas manualmente e origem por versão do arquivo. E-mail por adesão da organização, escalonamento para a gestão, histórico de aceite pelo provedor, CSV de lotes, API paginada com sessão e webhook assinado por organização.
-- Continuam pendentes GS1 DataMatrix, WhatsApp, XLSX, credenciais para consumo autônomo da API, internacionalização e limites por assinatura. A configuração comercial atual registra interesse em planos.
+- Continuação local com conferência de dados GS1 DataMatrix fornecidos por leitor ou impressos no rótulo e token de leitura da API restrito à organização configurada. A conferência mantém a gravação manual.
+- Continuam pendentes leitura de DataMatrix pela câmera, WhatsApp, XLSX, internacionalização e limites por assinatura. A configuração comercial atual registra interesse em planos.
 - No Neon de produção, os serviços do commit publicado cadastraram um produto, um lote e dois arquivos PNG sintéticos. A leitura de metadados e dos bytes coincidiu com o arquivo original. A transação foi revertida. O teste usou a conexão proprietária porque o Neon não permite alternar para o papel de runtime nessa conexão. A validação da interface autenticada depende de uma sessão aberta.
 
 ## Confirmação de cadastro

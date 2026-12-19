@@ -11,6 +11,7 @@ import { documentLabels, WorkspaceInputError } from "../../../services/workspace
 import { requireSession } from "../session";
 import { civilDate, DataTable, EditPanel, Field } from "./fields";
 import { LabelReview } from "./label-review";
+import { Gs1Review } from "./gs1-review";
 
 type Search = BatchFilters & { produto?:string; lote?:string; resultado?:string };
 type Data = Awaited<ReturnType<typeof readProductMonitoring>>;
@@ -212,6 +213,7 @@ export function ProductModule({id,data,search,timezone}: {id:string;data:Data;se
     {editingProduct && !selected && <MonitoringFiles path={path} organizationId={id} parentId={editingProduct.id} kind="product"
       files={data.files.filter(file => file.productId === editingProduct.id)} canUpload />}
     {search.resultado === "arquivo-invalido" && <p role="alert">{copy.fileError}</p>}
+    <Gs1Review />
     {products.size > 0 && <section className="card panel" id="importacao">
       <h2>{copy.batchImport}</h2><p>{copy.batchImportHelp}</p>
       <p><code>{batchImportHeader}</code></p>
