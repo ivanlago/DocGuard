@@ -2,6 +2,7 @@ import { and, eq, exists, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { documents, memberships, organizations, users } from "../db/schema";
+import { startTrial } from "./billing";
 
 function validTimezone(value: string): boolean {
   try {
@@ -18,6 +19,7 @@ const organizationInput = z.object({
   timezone: z.string().max(80).refine(validTimezone),
   currency: z.enum(["BRL", "USD", "EUR"]),
   locale: z.enum(["pt-BR", "en", "es"]),
+  plan: z.enum(["starter", "pro", "business"]).optional(),
 });
 
 export async function createOrganization<T extends PgQueryResultHKT>(
@@ -30,12 +32,16 @@ export async function createOrganization<T extends PgQueryResultHKT>(
       .for("update");
     if (!user) throw new Error("E-mail verificado obrigatório.");
 
-    const [organization] = await tx.insert(organizations).values(input).returning();
+    const { plan, ...organizationInput } = input;
+    const [organization] = await tx.insert(organizations)
+      .values({ ...organizationInput, selectedPlan: plan ?? null }).returning();
     await tx.insert(memberships).values({
       organizationId: organization.id,
       userId: user.id,
       role: "owner",
     });
+    // Trial de 14 dias sem cartão; plano escolhido fica persistido.
+    await startTrial(tx, organization.id, plan ?? "pro", input.currency);
     return organization;
   });
 }

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { auditEvents, categories, contracts, documentNotices, documentRequests, documents, entities, memberships, organizations, users } from "../db/schema";
 import { defaultDocumentAlertDays, documentAlertDayOptions } from "./document-notices";
 import { documentStatus, localDate } from "../domain/document-status";
+import { assertBillingWritable, assertCanCreateDocument } from "./billing";
 
 export const entityKinds = ["Empresa", "Filial", "Colaborador", "Fornecedor", "Veículo", "Equipamento", "Imóvel"] as const;
 const title = z.string().trim().min(2).max(160);
@@ -73,6 +74,11 @@ export async function mutateWorkspace<T extends PgQueryResultHKT>(
     const input = mutation.parse(raw);
     const { action } = input;
     const now = new Date();
+    // Somente-leitura (trial vencido, inadimplência além da carência ou
+    // cancelamento): arquivar e ajustar configurações continuam permitidos.
+    if (action !== "archive" && action !== "settings") {
+      await assertBillingWritable(tx, organizationId, now);
+    }
     let targetId: string | undefined;
     switch (input.action) {
       case "document": {
@@ -90,6 +96,7 @@ export async function mutateWorkspace<T extends PgQueryResultHKT>(
             .where(and(eq(categories.organizationId, organizationId), eq(categories.id, categoryId)));
           if (!category) throw new WorkspaceInputError();
         }
+        if (!input.id) await assertCanCreateDocument(tx, organizationId, now);
         const values = { title, categoryId, issueDate, expiryDate, issuer, number, responsibleId };
         const [row] = input.id
           ? await tx.update(documents).set({ ...values, updatedAt: now })

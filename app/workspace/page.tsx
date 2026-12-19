@@ -17,7 +17,7 @@ async function onboard(planId: string | undefined, formData: FormData) {
   const session = await requireSession(planId);
   let organization;
   try {
-    organization = await createOrganization(getDatabase(), session.user.id, Object.fromEntries(formData));
+    organization = await createOrganization(getDatabase(), session.user.id, { ...Object.fromEntries(formData), plan: planId });
   } catch (error) {
     if (error instanceof ZodError) redirect(registrationPath("/workspace", planId, { nova: "1", error: "invalid" }));
     throw error;
@@ -44,7 +44,7 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
       <h1>{organizations.length ? "Criar outro painel" : "Configure seu painel"}</h1>
       <p className="muted">Use seu nome para gerenciar seus próprios prazos ou o nome da sua empresa para usar com a equipe.</p>
       {error && <p role="alert">Confira os dados e selecione um país e um fuso horário.</p>}
-      {plan && <p className="access-plan">Plano de interesse <strong>{plan.name}</strong>. Nenhuma assinatura é ativada nesta etapa.</p>}
+      {plan && <p className="access-plan">Plano <strong>{plan.name}</strong> com 14 dias de teste grátis, sem cartão.</p>}
       <form action={onboard.bind(null, plan?.id)} className="access-form">
         <label htmlFor="name">Seu nome ou da sua empresa</label><input id="name" name="name" required minLength={2} maxLength={160} />
         <label htmlFor="country">País</label><select id="country" name="country" required defaultValue={defaultWorkspaceCountry}>
