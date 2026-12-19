@@ -4,13 +4,14 @@ import { revalidatePath } from "next/cache";
 import { z, ZodError } from "zod";
 import { getDatabase } from "../../../../db/client";
 import { localDate } from "../../../../domain/document-status";
-import { documentLabels, entityKinds, mutateWorkspace, readAudit, readCategories, readContracts, readEntities, readInventory, readRequests, withManagedWorkspace, WorkspaceInputError } from "../../../../services/workspace";
+import { documentLabels, entityKinds, mutateWorkspace, readAudit, readCategories, readContracts, readDocumentNotices, readEntities, readInventory, readMembers, readRequests, withManagedWorkspace, WorkspaceInputError } from "../../../../services/workspace";
 import { requireSession } from "../../session";
 import { civilDate, DataTable, EditPanel, Field, RecordAction } from "../fields";
 import { type Section, sections, Shell } from "../shell";
 import { ProductModule, ProductModuleSetting } from "../product-module";
 import { monitoringEnabled, readProductMonitoring } from "../../../../services/product-monitoring";
 import { productCopy } from "../../../../domain/product-monitoring-copy";
+import { documentAlertDayOptions } from "../../../../services/document-notices";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
@@ -29,7 +30,9 @@ async function saveChanges(organizationId: string, section: Section, form: FormD
   const page = path + "/" + section;
   let saved;
   try {
-    saved = await mutateWorkspace(getDatabase(), user.id, organizationId, Object.fromEntries(form));
+    const raw: Record<string, unknown> = Object.fromEntries(form);
+    if (form.get("action") === "settings") raw.documentAlertDays = form.getAll("documentAlertDays");
+    saved = await mutateWorkspace(getDatabase(), user.id, organizationId, raw);
   } catch (error) {
     const duplicate = error instanceof Error && (error.cause as { code?: string } | undefined)?.code === "23505";
     if (error instanceof ZodError || error instanceof WorkspaceInputError || duplicate) {
@@ -70,6 +73,7 @@ export default async function OrganizationSection({ params, searchParams }: { pa
         const isDocuments = section === "documentos";
         const editing = isDocuments ? inventory.find(({ id, archivedAt }) => id === search.editar && !archivedAt) : undefined;
         const categories = isDocuments ? await readCategories(db, organizationId) : [];
+        const members = isDocuments ? await readMembers(db, organizationId) : [];
         const query = typeof search.q === "string" ? search.q.trim().slice(0, 100).toLocaleLowerCase("pt-BR") : "";
         const available = isDocuments ? inventory : inventory.filter((row) => row.expiry && row.status !== "archived");
         const status = typeof search.status === "string" ? search.status : "";
@@ -84,6 +88,7 @@ export default async function OrganizationSection({ params, searchParams }: { pa
           <Field name="categoryId" label="Categoria"><select name="categoryId" defaultValue={editing?.categoryId ?? ""}><option value="">Sem categoria</option>{categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></Field>
           <Field name="issuer" label="Emissor" optional value={editing?.issuer ?? ""} /><Field name="number" label="Número" optional value={editing?.number ?? ""} />
           <Field name="issueDate" label="Emissão" type="date" optional value={editing?.issueDate ?? ""} /><Field name="expiryDate" label="Validade" type="date" optional value={editing?.expiry ?? ""} />
+          <Field name="responsibleId" label="Responsável pelos alertas"><select name="responsibleId" defaultValue={editing?.responsibleId ?? ""}><option value="">Proprietário ou administrador</option>{members.map(({ id, name, email }) => <option key={id} value={id}>{name ?? email}</option>)}</select></Field>
           <small className="muted">Cadastro de metadados. O envio de arquivos será habilitado com o armazenamento seguro.</small>
         </EditPanel>}
         <section className="card panel"><div className="table-heading"><h2>{isDocuments ? "Inventário" : "Prazos dos documentos"}</h2>
@@ -177,11 +182,29 @@ export default async function OrganizationSection({ params, searchParams }: { pa
       }
       case "configuracoes": {
         const rows = await readCategories(db, organizationId);
+        const notices = await readDocumentNotices(db, organizationId);
         const editing = rows.find(({ id }) => id === search.editar);
+        const formatter = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: organization.timezone });
+        const mailLabels: Record<string, string> = { pending: "Pendente", sent: "Enviado", failed: "Falhou", skipped: "Ignorado" };
+        const thresholdLabel = (threshold: number) => threshold < 0 ? "Vencido" : threshold === 0 ? "No vencimento" : threshold + (threshold === 1 ? " dia antes" : " dias antes");
+        const preservedAlerts = <>{organization.documentAlertsEnabled && <input type="hidden" name="documentAlertsEnabled" value="on" />}
+          {organization.documentAlertDays.map((day) => <input key={day} type="hidden" name="documentAlertDays" value={day} />)}</>;
         return <><ProductModuleSetting id={organizationId} enabled={productsEnabled} /><EditPanel title="Preferências da empresa" action="settings" save={save} id="preferencias">
           <Field name="name" label="Nome" value={organization.name} />
           <Field name="expiryWindow" label="Antecedência de vencimento em dias" type="number" value={organization.expiryWindow} />
-        </EditPanel><EditPanel title={editing ? "Editar categoria" : "Nova categoria"} action="category" save={save} editing={editing?.id} back={sectionUrl}>
+          {preservedAlerts}
+        </EditPanel><EditPanel title="Alertas de documentos" action="settings" save={save} id="alertas-documentos">
+          <input type="hidden" name="name" value={organization.name} />
+          <input type="hidden" name="expiryWindow" value={organization.expiryWindow} />
+          <label className="check-field"><input name="documentAlertsEnabled" type="checkbox" defaultChecked={organization.documentAlertsEnabled} /> Enviar alertas de vencimento de documentos por e-mail</label>
+          {documentAlertDayOptions.map((day) => <label className="check-field" key={day}><input name="documentAlertDays" type="checkbox" value={day} defaultChecked={organization.documentAlertDays.includes(day)} /> {day === 0 ? "No dia do vencimento" : day + (day === 1 ? " dia antes" : " dias antes")}</label>)}
+          <small className="muted">Um e-mail-resumo diário por responsável. Documentos vencidos também geram alerta. Sem nenhuma faixa marcada, volta ao padrão (30, 15, 7, 1 e 0 dias).</small>
+        </EditPanel><section className="card panel"><h2>Histórico recente de alertas</h2>
+          <DataTable headers={["Documento", "Validade", "Faixa", "E-mail", "Registrado em"]} empty="Nenhum alerta de documento registrado."
+            rows={notices.map((notice) => ({ id: notice.id, cells: [notice.title, civilDate(notice.expiryDate),
+              thresholdLabel(notice.threshold), notice.mailState ? mailLabels[notice.mailState] : "—",
+              formatter.format(notice.createdAt)] }))} />
+        </section><EditPanel title={editing ? "Editar categoria" : "Nova categoria"} action="category" save={save} editing={editing?.id} back={sectionUrl}>
           <Field name="name" label="Nome da categoria" value={editing?.name} /><label className="check-field"><input name="requiresExpiry" type="checkbox" defaultChecked={editing?.requiresExpiry} /> Exigir data de validade</label>
         </EditPanel><section className="card panel"><h2>Categorias</h2><DataTable headers={["Categoria", "Validade obrigatória", "Ações"]} empty="Nenhuma categoria cadastrada."
           rows={rows.map(({ id, name, requiresExpiry }) => ({ id, cells: [name, requiresExpiry ? "Sim" : "Não", editLink(id, name)] }))} /></section></>;

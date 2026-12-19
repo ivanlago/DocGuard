@@ -2,6 +2,12 @@
 
 Primeira entrega executável de um SaaS de gestão documental para a ISL Digital. A landing está em `/`. A demonstração em `/demo` permite consultar uma carteira fictícia, filtrar por situação e buscar por nome ou categoria. A data de referência foi fixada em 08/12/2026 para que os exemplos conservem os mesmos estados.
 
+## Alertas de documentos
+
+Em **Configurações → Alertas de documentos**, o proprietário ou administrador liga os alertas de vencimento de documentos e escolhe as faixas de antecedência (90, 60, 30, 15, 7, 1 e 0 dias; o padrão é 30, 15, 7, 1 e 0). Documentos vencidos também geram alerta. Cada documento pode ter um responsável pelos alertas (proprietário ou administrador com e-mail verificado); sem responsável, o alerta vai ao proprietário ou a um administrador. O envio é um e-mail-resumo diário por destinatário, e o histórico recente fica na mesma tela de configurações. Editar a validade gera alertas para a nova data; arquivar o documento cancela os alertas pendentes.
+
+Aplique a migração `0014_document_alerts` antes de publicar. Conceda ao papel de runtime `SELECT, INSERT, UPDATE` em `document_notices` e `UPDATE` nas colunas `document_alerts_enabled` e `document_alert_days` de `organizations` e em `responsible_id` de `documents` (se as permissões forem por tabela, as já concedidas cobrem as colunas novas). Para habilitar o envio, configure o remetente Resend (`RESEND_API_KEY` e `EMAIL_FROM`), `AUTH_URL` e `DOCUMENT_ALERT_EMAIL_ENABLED=true`. O agendamento diário existente de `/api/jobs/lotes` às 12h UTC (protegido por `CRON_SECRET`) também registra e envia os alertas de documentos; cada faixa é registrada uma única vez por documento e data de validade, e falhas de envio ficam no histórico.
+
 ## Desenvolvimento
 
 O módulo **Validade de Produtos e Lotes** é ativado em **Configurações** pelo proprietário ou administrador. Cadastre um produto e depois associe seus lotes. Os vencimentos aparecem no módulo, no calendário e na visão geral. Use o relatório CSV para analisar os lotes por produto, categoria, unidade e responsável.
@@ -65,7 +71,7 @@ Aplique a migração `0004_passkeys` e conceda `SELECT, INSERT, UPDATE, DELETE` 
 
 Proprietários e administradores têm acesso ao inventário de metadados, vencimentos, calendário mensal, entidades, solicitações internas, contratos, relatórios CSV, auditoria e configurações de categorias e antecedência. Vencimentos usam a data civil e o fuso da organização. A exportação é autenticada e protege campos de texto contra interpretação de fórmulas.
 
-As listas exibem a ação Editar para documentos ativos, entidades, solicitações pendentes, contratos e categorias. Cada alteração é registrada na auditoria. Envio e versionamento de arquivos, lembretes automáticos, portal externo, anexos e automação de contratos, relatórios em PDF e permissões por unidade continuam no plano de implementação.
+As listas exibem a ação Editar para documentos ativos, entidades, solicitações pendentes, contratos e categorias. Cada alteração é registrada na auditoria. Envio e versionamento de arquivos de documentos, portal externo, anexos e automação de contratos, relatórios em PDF e permissões por unidade continuam no plano de implementação.
 
 ## Deploy na Vercel
 

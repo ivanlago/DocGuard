@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { z } from "zod";
-import { auditEvents, categories, contracts, documentRequests, documents, entities, memberships, organizations } from "../db/schema";
+import { auditEvents, categories, contracts, documentNotices, documentRequests, documents, entities, memberships, organizations, users } from "../db/schema";
+import { defaultDocumentAlertDays, documentAlertDayOptions } from "./document-notices";
 import { documentStatus, localDate } from "../domain/document-status";
 
 export const entityKinds = ["Empresa", "Filial", "Colaborador", "Fornecedor", "Veículo", "Equipamento", "Imóvel"] as const;
@@ -12,7 +13,7 @@ const optionalId = z.literal("").transform(() => null).or(z.uuid());
 const id = z.uuid().optional();
 const dateOrder = (start: string | null, end: string | null) => !start || !end || start <= end;
 const mutation = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("document"), id, title, categoryId: optionalId, issueDate: optionalDate, expiryDate: optionalDate, issuer: optionalText, number: optionalText })
+  z.object({ action: z.literal("document"), id, title, categoryId: optionalId, issueDate: optionalDate, expiryDate: optionalDate, issuer: optionalText, number: optionalText, responsibleId: optionalId.optional() })
     .refine((data) => dateOrder(data.issueDate, data.expiryDate)),
   z.object({ action: z.literal("archive"), id: z.uuid() }),
   z.object({ action: z.literal("entity"), id, name: title, kind: z.enum(entityKinds) }),
@@ -21,7 +22,11 @@ const mutation = z.discriminatedUnion("action", [
   z.object({ action: z.literal("contract"), id, title, counterparty: title, startDate: optionalDate, endDate: optionalDate, noticeDays: z.coerce.number().int().min(0).max(3650) })
     .refine((data) => dateOrder(data.startDate, data.endDate)),
   z.object({ action: z.literal("category"), id, name: title, requiresExpiry: z.literal("on").optional() }),
-  z.object({ action: z.literal("settings"), name: title, expiryWindow: z.coerce.number().int().min(0).max(3650) }),
+  z.object({ action: z.literal("settings"), name: title, expiryWindow: z.coerce.number().int().min(0).max(3650),
+    documentAlertsEnabled: z.literal("on").optional(),
+    documentAlertDays: z.union([z.array(z.coerce.number().int()), z.coerce.number().int()]).optional()
+      .transform((value) => value === undefined ? undefined : Array.isArray(value) ? value : [value])
+      .refine((value) => value === undefined || value.every((day) => documentAlertDayOptions.includes(day))) }),
 ]);
 
 export class WorkspaceInputError extends Error {}
@@ -46,7 +51,9 @@ export async function readInventory<T extends PgQueryResultHKT>(db: PgDatabase<T
     id: documents.id, title: documents.title, issuer: documents.issuer, number: documents.number, issueDate: documents.issueDate,
     expiry: documents.expiryDate, archivedAt: documents.archivedAt, needsReview: documents.needsReview,
     categoryId: documents.categoryId, category: categories.name, requiresExpiry: categories.requiresExpiry,
+    responsibleId: documents.responsibleId, responsibleName: users.name, responsibleEmail: users.email,
   }).from(documents).leftJoin(categories, and(eq(categories.id, documents.categoryId), eq(categories.organizationId, documents.organizationId)))
+    .leftJoin(users, eq(users.id, documents.responsibleId))
     .where(eq(documents.organizationId, organization.id)).orderBy(asc(documents.expiryDate), asc(documents.title), asc(documents.id));
   const today = localDate(new Date(), organization.timezone);
   return rows.map((row) => ({ ...row, status: documentStatus({
@@ -70,12 +77,20 @@ export async function mutateWorkspace<T extends PgQueryResultHKT>(
     switch (input.action) {
       case "document": {
         const { title, categoryId, issueDate, expiryDate, issuer, number } = input;
+        const responsibleId = input.responsibleId ?? null;
+        if (responsibleId) {
+          const [member] = await tx.select({ id: memberships.userId }).from(memberships)
+            .innerJoin(users, eq(users.id, memberships.userId))
+            .where(and(eq(memberships.organizationId, organizationId), eq(memberships.userId, responsibleId),
+              inArray(memberships.role, ["owner", "admin"]), isNotNull(users.emailVerified)));
+          if (!member) throw new WorkspaceInputError();
+        }
         if (categoryId) {
           const [category] = await tx.select({ id: categories.id }).from(categories)
             .where(and(eq(categories.organizationId, organizationId), eq(categories.id, categoryId)));
           if (!category) throw new WorkspaceInputError();
         }
-        const values = { title, categoryId, issueDate, expiryDate, issuer, number };
+        const values = { title, categoryId, issueDate, expiryDate, issuer, number, responsibleId };
         const [row] = input.id
           ? await tx.update(documents).set({ ...values, updatedAt: now })
             .where(and(eq(documents.organizationId, organizationId), eq(documents.id, input.id), isNull(documents.archivedAt))).returning({ id: documents.id })
@@ -130,11 +145,16 @@ export async function mutateWorkspace<T extends PgQueryResultHKT>(
         targetId = row?.id;
         break;
       }
-      case "settings":
-        await tx.update(organizations).set({ name: input.name, expiryWindow: input.expiryWindow, updatedAt: now })
+      case "settings": {
+        // Sem nenhuma faixa marcada, volta ao padrão em vez de deixar a empresa sem alertas.
+        const chosen = [...new Set(input.documentAlertDays ?? [])].sort((a, b) => b - a);
+        await tx.update(organizations).set({ name: input.name, expiryWindow: input.expiryWindow,
+          documentAlertsEnabled: input.documentAlertsEnabled === "on",
+          documentAlertDays: chosen.length ? chosen : defaultDocumentAlertDays, updatedAt: now })
           .where(eq(organizations.id, organizationId));
         targetId = organizationId;
         break;
+      }
     }
     if (!targetId) throw new WorkspaceInputError();
     const editing = "id" in input && input.id && action !== "archive" && action !== "complete";
@@ -160,3 +180,21 @@ export function readAudit<T extends PgQueryResultHKT>(db: PgDatabase<T>, organiz
     .from(auditEvents).where(eq(auditEvents.organizationId, organizationId)).orderBy(desc(auditEvents.createdAt)).limit(100);
 }
 
+
+export function readMembers<T extends PgQueryResultHKT>(db: PgDatabase<T>, organizationId: string) {
+  return db.select({ id: users.id, name: users.name, email: users.email, role: memberships.role })
+    .from(memberships).innerJoin(users, eq(users.id, memberships.userId))
+    .where(and(eq(memberships.organizationId, organizationId), inArray(memberships.role, ["owner", "admin"]),
+      isNotNull(users.emailVerified)))
+    .orderBy(asc(users.name), asc(users.email));
+}
+export function readDocumentNotices<T extends PgQueryResultHKT>(db: PgDatabase<T>, organizationId: string) {
+  return db.select({ id: documentNotices.id, title: documents.title, expiryDate: documentNotices.expiryDate,
+      threshold: documentNotices.threshold, mailState: documentNotices.mailState,
+      mailSentAt: documentNotices.mailSentAt, createdAt: documentNotices.createdAt })
+    .from(documentNotices)
+    .innerJoin(documents, and(eq(documents.id, documentNotices.documentId),
+      eq(documents.organizationId, documentNotices.organizationId)))
+    .where(eq(documentNotices.organizationId, organizationId))
+    .orderBy(desc(documentNotices.createdAt), desc(documentNotices.id)).limit(30);
+}
