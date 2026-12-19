@@ -51,6 +51,12 @@ export default function Home() {
       <details><summary>Como o painel define um vencimento próximo?</summary><p>Na demonstração, o painel considera os próximos 30 dias, incluindo os documentos que vencem hoje.</p></details></section>
       <section className="strip section"><div className="wrap"><h2>Comece a organizar os documentos da sua empresa</h2><Link className="button" href="/cadastro">Criar conta <ArrowRight size={18} /></Link></div></section>
     </main>
-    <footer className="wrap footer">Expirion · ISL Digital</footer>
+    <footer className="wrap footer">
+      <span>Expirion · ISL Digital</span>
+      <nav aria-label="Privacidade e dados">
+        <Link href="/privacidade">Política de Privacidade</Link>
+        <Link href="/exclusao-de-dados">Exclusão de dados</Link>
+      </nav>
+    </footer>
   </>;
 }

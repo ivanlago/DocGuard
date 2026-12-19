@@ -61,6 +61,11 @@ section[id]{scroll-margin-top:20px}
 .faq summary{cursor:pointer;font-weight:650}
 .faq p{margin:8px 0 0}
 .footer{padding-block:24px;color:var(--muted)}
+.footer nav{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:8px}
+.footer nav a,.legal-page a{text-decoration:underline;text-underline-offset:3px}
+.legal-page{max-width:760px;line-height:1.65}
+.legal-page h2{margin-top:28px}
+.legal-page li+li{margin-top:8px}
 .workspace{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
 .sidebar{display:flex;flex-direction:column;gap:32px;background:var(--navy);color:#cbd5e1;padding:18px 14px}
 .sidebar nav{display:grid;gap:6px}

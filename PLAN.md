@@ -141,3 +141,7 @@
 - A produção desativou passkeys e a exigência do aplicativo autenticador. O piloto Google permanece disponível.
 - O código adiciona Microsoft e Facebook com vínculo a uma sessão existente e credenciais separadas. E-mail passa a oferecer código de uso único e senha com recuperação por código, sob EMAIL_CODE_ENABLED.
 - A migração 0007, as permissões do runtime e as credenciais dos provedores externos precedem a ativação. Os testes locais confirmaram consumo único, redefinição da senha e revogação da sessão anterior.
+## Páginas públicas de privacidade e exclusão de dados
+
+- As rotas `/privacidade` e `/exclusao-de-dados` são públicas e aparecem no rodapé da página inicial.
+- Pedidos de privacidade e exclusão são recebidos pelo canal público `contato@isl.digital`. A página de exclusão orienta sobre o pedido de exclusão da conta ou dos dados recebidos do Facebook.
