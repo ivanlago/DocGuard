@@ -12,8 +12,8 @@ import { ProductModule, ProductModuleSetting } from "../product-module";
 import { monitoringEnabled, readProductMonitoring } from "../../../../services/product-monitoring";
 import { productCopy } from "../../../../domain/product-monitoring-copy";
 import { documentAlertDayOptions } from "../../../../services/document-notices";
-import { BillingLimitError, readBillingOverview } from "../../../../services/billing";
-import { subscriptionStatusLabels } from "../../../../domain/billing";
+import { BillingLimitError, readBillingOverview, snapshotOf } from "../../../../services/billing";
+import { hasProviderSubscription, subscriptionStatusLabels } from "../../../../domain/billing";
 import { commercialPlans, findCommercialPlan, formatPlanPrice, type BillingCurrency } from "../../../../domain/commercial-plans";
 import { stripeConfigured } from "../../../../services/stripe-billing";
 
@@ -198,10 +198,14 @@ export default async function OrganizationSection({ params, searchParams }: { pa
         const billingCurrency = (["BRL", "USD", "EUR"].includes(organization.currency) ? organization.currency : "BRL") as BillingCurrency;
         const currentPlan = billing.subscription ? findCommercialPlan(billing.subscription.plan) : undefined;
         const billingDate = (value: Date | null | undefined) => value ? formatter.format(value) : "—";
+        const alreadySubscribed = hasProviderSubscription(billing.subscription
+          ? { ...snapshotOf(billing.subscription)!, providerSubscriptionId: billing.subscription.providerSubscriptionId }
+          : null);
         const billingPanel = async () => <section className="card panel" id="assinatura"><h2>Assinatura</h2>
           {search.assinatura === "sucesso" && <p role="status">Assinatura registrada. A confirmação pode levar alguns instantes.</p>}
           {search.assinatura === "cancelado" && <p role="status">Checkout cancelado; nenhuma cobrança foi feita.</p>}
           {search.assinatura === "indisponivel" && <p role="alert">Cobrança ainda não configurada neste ambiente.</p>}
+          {search.assinatura === "ja-assinante" && <p role="status">Você já tem uma assinatura. Troca de plano, pagamento e cancelamento são em “Gerenciar assinatura e faturas”.</p>}
           {billing.subscription ? <>
             <p>Plano <strong>{currentPlan?.name}</strong> · {formatPlanPrice(billing.subscription.plan, billingCurrency, organization.locale)}/mês · {subscriptionStatusLabels[billing.subscription.status]}</p>
             {billing.subscription.status === "trialing" && <p className="muted">Teste grátis até {billingDate(billing.subscription.trialEndsAt)}, com limites do plano Pro. Sem cartão cadastrado, o acesso vira somente leitura ao fim do teste.</p>}
@@ -213,10 +217,10 @@ export default async function OrganizationSection({ params, searchParams }: { pa
             ? <p className="muted">Uso: {billing.usage.documents} de {billing.limits.documents} documentos ativos · {billing.usage.members} de {billing.limits.members} membros.</p>
             : <p className="muted">Uso: {billing.usage.documents} documentos ativos · {billing.usage.members} membros.</p>}
           {stripeConfigured() ? <div className="record-actions">
-            {commercialPlans.map((plan) => <form key={plan.id} action="/api/billing/checkout" method="post">
+            {!alreadySubscribed && commercialPlans.map((plan) => <form key={plan.id} action="/api/billing/checkout" method="post">
               <input type="hidden" name="organizationId" value={organizationId} />
               <input type="hidden" name="plan" value={plan.id} />
-              <button className="button" type="submit">{billing.subscription?.providerSubscriptionId ? "Mudar para " : "Assinar "}{plan.name}</button>
+              <button className="button" type="submit">Assinar {plan.name}</button>
             </form>)}
             {billing.subscription?.providerCustomerId && <form action="/api/billing/portal" method="post">
               <input type="hidden" name="organizationId" value={organizationId} />
