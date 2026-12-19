@@ -57,6 +57,34 @@
       "when": 1797627071800,
       "tag": "0007_email_code_and_password",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797657523436,
+      "tag": "0008_product_categories_and_alert_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797657634628,
+      "tag": "0009_batch_supporting_documents",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797659478392,
+      "tag": "0010_private_monitoring_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797659556847,
+      "tag": "0011_batch_notice_history",
+      "breakpoints": true
     }
   ]
 }

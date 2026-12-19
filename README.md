@@ -6,7 +6,13 @@ Primeira entrega executável de um SaaS de gestão documental para a ISL Digital
 
 O módulo **Validade de Produtos e Lotes** é ativado em **Configurações** pelo proprietário ou administrador. Cadastre um produto e depois associe seus lotes. Os vencimentos aparecem no módulo, no calendário e na visão geral. Use o relatório CSV para analisar os lotes por produto, categoria, unidade e responsável.
 
-Execute as migrações `0005_product_monitoring` e `0006_product_monitoring_custom_fields` antes da publicação. Conceda ao papel de runtime `SELECT, INSERT, UPDATE` em `product_monitoring`, `monitored_products` e `monitored_batches`, e `SELECT, INSERT` em `batch_actions`. Veja o [ADR do módulo](docs/adr/0004-validade-produtos-lotes.md).
+Execute as migrações até `0011_batch_notice_history` antes da publicação. Conceda ao papel de runtime `SELECT, INSERT, UPDATE` em `product_monitoring`, `monitored_products`, `monitored_batches`, `monitored_product_categories` e `monitoring_files`, e `SELECT, INSERT` em `batch_actions` e `batch_notices`. Veja o [ADR do módulo](docs/adr/0004-validade-produtos-lotes.md).
+
+Em **Categorias de produtos**, cadastre uma categoria e sua antecedência. Uma regra no lote tem prioridade sobre a regra do produto, da categoria e do padrão. O CSV respeita os filtros aplicados na tela. Documentos já cadastrados na empresa podem ser vinculados ao lote ou a uma providência.
+
+Depois de salvar um produto ou lote, abra seu registro para enviar imagens ou anexos privados. Cada arquivo pode ter até 500 KB. O produto aceita uma foto PNG ou JPEG e o lote aceita até dez arquivos PNG, JPEG ou PDF. O acesso é restrito aos gestores da organização.
+
+Configure `CRON_SECRET` no ambiente de produção para o agendamento diário de `/api/jobs/lotes` às 12h UTC. O procedimento registra no histórico do lote a faixa de alerta alcançada e sinaliza lotes vencidos sem providência. Chamadas repetidas registram cada faixa apenas uma vez por lote e data de validade. O histórico atual é consultado dentro da plataforma.
 
 Use Node.js 22 e pnpm 11.25.0.
 

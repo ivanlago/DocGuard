@@ -120,7 +120,9 @@
 
 - Ativação por organização, cadastro manual de produtos e lotes, quantidade de referência com data, responsáveis, faixas de alerta no painel e histórico de providências. A visão geral, o calendário e o CSV apresentam os vencimentos do módulo.
 - Os testes com PostgreSQL embarcado cobrem ativação, isolamento entre empresas, responsabilidade, duplicidade e encerramento auditável.
-- Continuam pendentes os uploads privados, a leitura assistida, os lembretes com histórico e escalonamento, as integrações externas e os limites comerciais por assinatura. A configuração comercial atual registra interesse em planos.
+- Continuação local nas migrações `0008` a `0011`. Catálogo de categorias por organização, alertas por categoria, produto e lote, filtros compartilhados com o CSV, documentos vinculados, providências personalizadas, arquivos privados e histórico de alertas com agendamento diário.
+- A validação no PostgreSQL embarcado cobre precedência de regras, isolamento de vínculos e anexos, registro de providências e ausência de duplicação no agendamento.
+- Continuam pendentes o OCR com confirmação humana, GS1 DataMatrix, entrega de alertas por canais externos, escalonamento entre destinatários, importação, APIs e webhooks externos, internacionalização e limites por assinatura. A configuração comercial atual registra interesse em planos.
 
 ## Confirmação de cadastro
 

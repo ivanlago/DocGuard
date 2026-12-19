@@ -12,6 +12,8 @@ import { createOrganization, getOrganizationOverview, listOrganizations } from "
 import { mutateWorkspace, readAudit, readInventory, withManagedWorkspace } from "../services/workspace";
 import { monitoringEnabled, mutateProductMonitoring, readProductMonitoring } from "../services/product-monitoring";
 import { enterWithPassword, issueEmailCode, redeemEmailCode } from "../services/email-access";
+import { recordBatchNotices } from "../services/batch-notices";
+import { saveMonitoringFile } from "../services/monitoring-files";
 
 const client = new PGlite();
 const db = drizzle(client);
@@ -66,17 +68,51 @@ it("isola validade de lotes por empresa e separa encerramento da validade", asyn
   await mutateProductMonitoring(db,manager,owner.id,{action:"toggle",enabled:"true"});
   await mutateProductMonitoring(db,outsider,other.id,{action:"toggle",enabled:"true"});
   const productId = await mutateProductMonitoring(db,manager,owner.id,product);
+  await mutateProductMonitoring(db,manager,owner.id,{action:"category",name:"Insumos",alertDays:"30,14"});
+  await mutateProductMonitoring(db,outsider,other.id,{action:"category",name:"Insumos",alertDays:"21"});
   const batch = {action:"batch",productId,code:"A01",manufacturedOn:"2020-01-01",expiryDate:"2020-12-31",
     referenceQuantity:"3,5",supplier:"",branch:"",location:"",responsibleId:manager,notes:"",alertDays:"30,7,0"};
   await expect(mutateProductMonitoring(db,outsider,other.id,batch)).rejects.toThrow();
   await expect(mutateProductMonitoring(db,manager,owner.id,{...batch,responsibleId:outsider})).rejects.toThrow();
   const id = await mutateProductMonitoring(db,manager,owner.id,batch);
+  const jobTime = new Date("2021-01-02T12:00:00Z");
+  await expect(recordBatchNotices(db,jobTime)).resolves.toBe(2);
+  await expect(recordBatchNotices(db,jobTime)).resolves.toBe(0);
+  const readAlert = async () => (await readProductMonitoring(db,owner)).batches[0]?.alert;
+  expect(await readAlert()).toBe(0);
+  await mutateProductMonitoring(db,manager,owner.id,{...batch,id,alertDays:""});
+  expect(await readAlert()).toBe(14);
+  await mutateProductMonitoring(db,manager,owner.id,{...product,id:productId,alertDays:"10,3"});
+  expect(await readAlert()).toBe(3);
+  await expect(mutateProductMonitoring(db,manager,owner.id,{...batch,id,documentId:crypto.randomUUID()})).rejects.toThrow();
+  const [evidence, external] = await db.insert(documents).values([
+    {organizationId:owner.id,title:"Comprovante interno"},
+    {organizationId:other.id,title:"Comprovante externo"},
+  ]).returning({id:documents.id});
+  const disposition = {action:"disposition",id,kind:"Outra",customKind:"Inspeção interna",notes:"Rótulo revisado"};
+  await expect(mutateProductMonitoring(db,manager,owner.id,{...disposition,documentId:external.id})).rejects.toThrow();
+  await mutateProductMonitoring(db,manager,owner.id,{...disposition,documentId:evidence.id});
+  await mutateProductMonitoring(db,manager,owner.id,{...batch,id,documentId:evidence.id});
+  const upload = new FormData();
+  upload.set("kind","batch");
+  upload.set("parentId",id!);
+  upload.set("file",new File(["<svg/>"],"malformado.png",{type:"image/png"}));
+  await expect(saveMonitoringFile(db,manager,owner.id,upload)).rejects.toThrow();
+  upload.set("file",new File(["%PDF-1.4\n%%EOF"],"evidencia.pdf",{type:"application/pdf"}));
+  await expect(saveMonitoringFile(db,outsider,other.id,upload)).rejects.toThrow();
+  await expect(saveMonitoringFile(db,manager,owner.id,upload)).resolves.toBe(id);
   await expect(mutateProductMonitoring(db,manager,owner.id,batch)).rejects.toThrow();
   await mutateProductMonitoring(db,manager,owner.id,{action:"disposition",id,kind:"Encerramento",notes:"Providência conferida"});
   const data = await readProductMonitoring(db,owner);
   expect(data.batches).toEqual([expect.objectContaining({id,status:"expired",closedAt:expect.any(Date),
-    referenceQuantity:"3.5",quantityUpdatedAt:expect.any(Date)})]);
-  expect(data.actions).toEqual([expect.objectContaining({batchId:id,actorId:manager,action:"Encerramento"})]);
+    referenceQuantity:"3.5",quantityUpdatedAt:expect.any(Date),documentId:evidence.id})]);
+  expect(data.actions).toEqual(expect.arrayContaining([
+    expect.objectContaining({batchId:id,actorId:manager,action:"Encerramento"}),
+    expect.objectContaining({batchId:id,actorId:manager,action:"Inspeção interna",documentId:evidence.id}),
+  ]));
+  expect(data.categories).toEqual([expect.objectContaining({name:"Insumos",alertDays:[30,14]})]);
+  expect(data.notices.map(notice => notice.threshold).sort()).toEqual([-1,0]);
+  expect(data.files).toEqual([expect.objectContaining({batchId:id,name:"evidencia.pdf"})]);
   await expect(mutateProductMonitoring(db,manager,owner.id,{...batch,id})).rejects.toThrow();
   await mutateProductMonitoring(db,manager,owner.id,{action:"toggle",enabled:"false"});
   await expect(monitoringEnabled(db,owner.id)).resolves.toBe(false);

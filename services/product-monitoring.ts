@@ -2,7 +2,7 @@ import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { getDatabase } from "../db/client";
-import { auditEvents, batchActions, memberships, monitoredBatches, monitoredProducts, productMonitoring, users } from "../db/schema";
+import { auditEvents, batchActions, batchNotices, documents, memberships, monitoredBatches, monitoredProductCategories, monitoredProducts, monitoringFiles, productMonitoring, users } from "../db/schema";
 import { daysBetween, documentStatus, localDate } from "../domain/document-status";
 import { withManagedWorkspace, WorkspaceInputError } from "./workspace";
 
@@ -23,19 +23,22 @@ const alertDays = z.string().trim().max(100)
 
 const inputSchema = z.discriminatedUnion("action", [
   z.object({action:z.literal("toggle"), enabled:z.enum(["true", "false"])}),
+  z.object({action:z.literal("category"), name:required, alertDays}),
   z.object({
     action:z.literal("product"), id:z.uuid().optional(), name:required, category:required, subcategory:optional,
     manufacturer:optional, brand:optional, description:optional, barcode:optional, internalCode:optional,
-    registration:optional, unit:optional, storage:optional, customFields,
+    registration:optional, unit:optional, storage:optional, alertDays:alertDays.optional(), customFields,
   }),
   z.object({
     action:z.literal("batch"), id:z.uuid().optional(), productId:z.uuid(), code:required, manufacturedOn:optionalDate,
     expiryDate:z.iso.date(), referenceQuantity:z.string().trim().regex(/^(?:\d{1,12}(?:[.,]\d{1,4})?)?$/)
       .transform(value => value.replace(",", ".") || null),
-    supplier:optional, branch:optional, location:optional, responsibleId:optionalId, notes:optional, alertDays, customFields,
+    supplier:optional, branch:optional, location:optional, responsibleId:optionalId, notes:optional, alertDays, customFields, documentId:optionalId.optional(),
   }).refine(input => !input.manufacturedOn || input.manufacturedOn <= input.expiryDate),
-  z.object({action:z.literal("disposition"), id:z.uuid(), kind:z.enum(dispositions), notes:optional})
-    .refine(input => input.kind !== "Outra" || !!input.notes),
+  z.object({action:z.literal("disposition"), id:z.uuid(), kind:z.enum(dispositions), notes:optional,
+    customKind:required.or(z.literal("")).optional(), documentId:optionalId.optional()})
+    .refine(input => input.kind !== "Outra" || (input.customKind ? !dispositions.some(kind =>
+      kind.toLocaleLowerCase("pt-BR") === input.customKind?.toLocaleLowerCase("pt-BR")) : !!input.notes)),
 ]);
 
 type Database = Pick<ReturnType<typeof getDatabase>, "select">;
@@ -59,9 +62,26 @@ export async function mutateProductMonitoring<T extends PgQueryResultHKT>(db: Pg
       const [settings] = await tx.select().from(productMonitoring)
         .where(eq(productMonitoring.organizationId, organizationId)).for("share");
       if (!settings?.enabled) throw new WorkspaceInputError();
-      if (input.action === "product") {
+      if ((input.action === "batch" || input.action === "disposition") && input.documentId) {
+        const [document] = await tx.select({id:documents.id}).from(documents).where(and(
+          eq(documents.organizationId,organizationId),eq(documents.id,input.documentId),isNull(documents.archivedAt),
+        )).for("share");
+        if (!document && input.action === "disposition") throw new WorkspaceInputError();
+        if (!document && input.action === "batch") {
+          const [existing] = input.id ? await tx.select({documentId:monitoredBatches.documentId}).from(monitoredBatches)
+            .where(and(eq(monitoredBatches.organizationId,organizationId),eq(monitoredBatches.id,input.id))) : [];
+          if (existing?.documentId !== input.documentId) throw new WorkspaceInputError();
+        }
+      }
+      if (input.action === "category") {
+        const { name, alertDays } = input;
+        await tx.insert(monitoredProductCategories).values({organizationId,name,alertDays})
+          .onConflictDoUpdate({target:[monitoredProductCategories.organizationId,monitoredProductCategories.name],set:{alertDays}});
+        targetId = organizationId;
+      } else if (input.action === "product") {
         const { action: _action, id, ...fields } = input;
         void _action;
+        await tx.insert(monitoredProductCategories).values({organizationId,name:fields.category}).onConflictDoNothing();
         const [row] = id
           ? await tx.update(monitoredProducts).set({...fields,updatedAt:now})
             .where(and(eq(monitoredProducts.organizationId,organizationId),eq(monitoredProducts.id,id))).returning()
@@ -92,7 +112,9 @@ export async function mutateProductMonitoring<T extends PgQueryResultHKT>(db: Pg
           eq(monitoredBatches.organizationId,organizationId),eq(monitoredBatches.id,input.id),
         )).for("update");
         if (!batch || batch.closedAt) throw new WorkspaceInputError();
-        await tx.insert(batchActions).values({organizationId,batchId:batch.id,actorId,action:input.kind,notes:input.notes});
+        await tx.insert(batchActions).values({organizationId,batchId:batch.id,actorId,
+          action:input.kind === "Outra" && input.customKind ? input.customKind : input.kind,
+          notes:input.notes,documentId:input.documentId});
         if (input.kind === "Encerramento") {
           await tx.update(monitoredBatches).set({closedAt:now,updatedAt:now}).where(eq(monitoredBatches.id,batch.id));
         }
@@ -107,20 +129,50 @@ export async function mutateProductMonitoring<T extends PgQueryResultHKT>(db: Pg
 
 export async function readProductMonitoring(db: Database, organization: {id:string; timezone:string; expiryWindow:number}) {
   const {id} = organization;
-  const [products, batches, people, actions] = await Promise.all([
+  const [products, batches, people, actions, categories, organizationDocuments, files, notices] = await Promise.all([
     db.select().from(monitoredProducts).where(eq(monitoredProducts.organizationId,id)).orderBy(asc(monitoredProducts.name)),
     db.select().from(monitoredBatches).where(eq(monitoredBatches.organizationId,id)).orderBy(asc(monitoredBatches.expiryDate)),
     db.select({id:users.id,name:users.name,email:users.email}).from(memberships)
       .innerJoin(users,eq(users.id,memberships.userId)).where(eq(memberships.organizationId,id)),
     db.select().from(batchActions).where(eq(batchActions.organizationId,id)).orderBy(desc(batchActions.createdAt)),
+    db.select().from(monitoredProductCategories).where(eq(monitoredProductCategories.organizationId,id)).orderBy(asc(monitoredProductCategories.name)),
+    db.select({id:documents.id,title:documents.title,archivedAt:documents.archivedAt}).from(documents)
+      .where(eq(documents.organizationId,id)).orderBy(asc(documents.title)),
+    db.select({id:monitoringFiles.id,name:monitoringFiles.name,productId:monitoringFiles.productId,batchId:monitoringFiles.batchId})
+      .from(monitoringFiles).where(eq(monitoringFiles.organizationId,id)).orderBy(desc(monitoringFiles.createdAt)),
+    db.select().from(batchNotices).where(eq(batchNotices.organizationId,id)).orderBy(desc(batchNotices.createdAt)),
   ]);
+  const byProduct = new Map(products.map(product => [product.id, product]));
+  const categoryAlerts = new Map(categories.map(category => [category.name, category.alertDays]));
   const today = localDate(new Date(),organization.timezone);
-  return { products, people, actions, today, batches: batches.map(batch => {
+  return { products, people, actions, categories, documents:organizationDocuments, files, notices, today, batches: batches.map(batch => {
     const days = daysBetween(today,batch.expiryDate);
+    const product = byProduct.get(batch.productId);
+    const rules = batch.alertDays ?? product?.alertDays ?? categoryAlerts.get(product?.category ?? "") ?? defaultAlertDays;
     return {
       ...batch, days,
       status:documentStatus({expiry:batch.expiryDate},today,organization.expiryWindow),
-      alert: (batch.alertDays ?? defaultAlertDays).findLast(day => days <= day),
+      alert: rules.findLast(day => days <= day),
     };
   }) };
+}
+
+export type BatchFilters = {q?:string; status?:string; mes?:string; categoria?:string; unidade?:string; responsavel?:string; produtoId?:string};
+
+export function filterMonitoredBatches(data: Awaited<ReturnType<typeof readProductMonitoring>>, filters: BatchFilters) {
+  const products = new Map(data.products.map(product => [product.id, product]));
+  const people = new Map(data.people.map(person => [person.id, person.name ?? person.email]));
+  const query = typeof filters.q === "string" ? filters.q.trim().toLocaleLowerCase("pt-BR") : "";
+  return data.batches.filter(batch => {
+    const product = products.get(batch.productId);
+    const status = batch.closedAt ? "closed" : batch.status;
+    return (!filters.status || status === filters.status)
+      && (!filters.mes || batch.expiryDate.startsWith(filters.mes + "-"))
+      && (!filters.categoria || filters.categoria === product?.category)
+      && (!filters.unidade || filters.unidade === batch.branch)
+      && (!filters.responsavel || filters.responsavel === batch.responsibleId)
+      && (!filters.produtoId || filters.produtoId === batch.productId)
+      && (!query || [product?.name, product?.category, batch.code, batch.branch, people.get(batch.responsibleId ?? "")]
+        .some(value => value?.toLocaleLowerCase("pt-BR").includes(query)));
+  });
 }

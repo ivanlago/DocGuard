@@ -1,11 +1,11 @@
 import { getDatabase } from "../../../../../db/client";
 import { productCopy as copy } from "../../../../../domain/product-monitoring-copy";
 import { csvDownload } from "../../../../../services/csv";
-import { monitoringEnabled, readProductMonitoring } from "../../../../../services/product-monitoring";
+import { filterMonitoredBatches, monitoringEnabled, readProductMonitoring } from "../../../../../services/product-monitoring";
 import { documentLabels, withManagedWorkspace } from "../../../../../services/workspace";
 import { readEmailSession, verifiedWorkspaceSession } from "../../../session";
 
-export async function GET(_request: Request, {params}: {params:Promise<{organizationId:string}>}) {
+export async function GET(request: Request, {params}: {params:Promise<{organizationId:string}>}) {
   const session = await readEmailSession();
   if (!session) return new Response(null,{status:401});
   if (!(await verifiedWorkspaceSession(session.user.id))) return new Response(null,{status:403});
@@ -17,7 +17,12 @@ export async function GET(_request: Request, {params}: {params:Promise<{organiza
   const people = new Map(data.people.map(person => [person.id,person.name ?? person.email]));
   const lines = [[copy.product, copy.productFields.category, copy.batchFields.code, copy.batchFields.branch,
     copy.responsible, copy.date, copy.status, copy.operational, copy.batchFields.referenceQuantity, copy.savedQuantityAt]];
-  const rows = data.batches.map(batch => {
+  const query = new URL(request.url).searchParams;
+  const rows = filterMonitoredBatches(data, {
+    q:query.get("q") ?? undefined, status:query.get("status") ?? undefined, mes:query.get("mes") ?? undefined,
+    produtoId:query.get("produtoId") ?? undefined, categoria:query.get("categoria") ?? undefined,
+    unidade:query.get("unidade") ?? undefined, responsavel:query.get("responsavel") ?? undefined,
+  }).map(batch => {
     const product = products.get(batch.productId);
     return [product?.name ?? "", product?.category ?? "", batch.code, batch.branch ?? "",
       people.get(batch.responsibleId ?? "") ?? "", batch.expiryDate, documentLabels[batch.status],
