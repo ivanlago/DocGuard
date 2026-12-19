@@ -78,6 +78,8 @@ export const organizations = pgTable("organizations", {
   currency: text().notNull(),
   locale: text().notNull(),
   expiryWindow: integer("expiry_window").default(30).notNull(),
+  documentAlertsEnabled: boolean("document_alerts_enabled").default(false).notNull(),
+  documentAlertDays: integer("document_alert_days").array().default(sql`ARRAY[30,15,7,1,0]`).notNull(),
   ...timestamps(),
 }, (table) => [check("organizations_expiry_window_nonnegative", sql`${table.expiryWindow} >= 0`)]);
 
@@ -114,12 +116,18 @@ export const documents = pgTable("documents", {
   expiryDate: date("expiry_date"),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
   needsReview: boolean("needs_review").default(false).notNull(),
+  responsibleId: uuid("responsible_id"),
   ...timestamps(),
 }, (table) => [
   foreignKey({
     name: "documents_category_same_organization_fk",
     columns: [table.organizationId, table.categoryId],
     foreignColumns: [categories.organizationId, categories.id],
+  }),
+  foreignKey({
+    name: "documents_responsible_same_organization_fk",
+    columns: [table.organizationId, table.responsibleId],
+    foreignColumns: [memberships.organizationId, memberships.userId],
   }),
   index("documents_organization_expiry_idx").on(table.organizationId, table.expiryDate),
   unique("documents_organization_id_unique").on(table.organizationId, table.id),
@@ -295,6 +303,22 @@ export const batchNotices = pgTable("batch_notices", {
   foreignKey({name:"batch_notices_batch_same_org_fk",columns:[table.organizationId,table.batchId],foreignColumns:[monitoredBatches.organizationId,monitoredBatches.id]}),
   unique("batch_notices_once_per_threshold").on(table.organizationId,table.batchId,table.expiryDate,table.threshold),
   check("batch_notices_threshold_range",sql`${table.threshold} between -1 and 3650`),
+]);
+
+export const documentNotices = pgTable("document_notices", {
+  id: uuid().primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  documentId: uuid("document_id").notNull(),
+  expiryDate: date("expiry_date").notNull(),
+  threshold: integer().notNull(),
+  mailState: text("mail_state",{enum:["pending","sent","failed","skipped"]}),
+  mailSentAt: timestamp("mail_sent_at",{withTimezone:true}),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  foreignKey({name:"document_notices_document_same_org_fk",columns:[table.organizationId,table.documentId],foreignColumns:[documents.organizationId,documents.id]}),
+  unique("document_notices_once_per_threshold").on(table.organizationId,table.documentId,table.expiryDate,table.threshold),
+  check("document_notices_threshold_range",sql`${table.threshold} between -1 and 3650`),
+  index("document_notices_org_created_idx").on(table.organizationId,table.createdAt),
 ]);
 
 export const labelReadings = pgTable("label_readings", {

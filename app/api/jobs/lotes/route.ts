@@ -3,6 +3,7 @@ import { getDatabase } from "../../../../db/client";
 import { recordBatchNotices } from "../../../../services/batch-notices";
 import { sendBatchNoticeMail } from "../../../../services/batch-notice-mail";
 import { sendBatchNoticeWebhook } from "../../../../services/batch-notice-webhook";
+import { recordDocumentNotices, sendDocumentNoticeMail } from "../../../../services/document-notices";
 
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
@@ -13,6 +14,7 @@ export async function GET(request: Request) {
   }
   const db = getDatabase();
   const created = await recordBatchNotices(db);
-  const [emailed,webhooks] = await Promise.all([sendBatchNoticeMail(db),sendBatchNoticeWebhook(db)]);
-  return Response.json({created,emailed,webhooks},{headers:{"Cache-Control":"no-store"}});
+  const documentsCreated = await recordDocumentNotices(db);
+  const [emailed,webhooks,documentsEmailed] = await Promise.all([sendBatchNoticeMail(db),sendBatchNoticeWebhook(db),sendDocumentNoticeMail(db)]);
+  return Response.json({created,emailed,webhooks,documentsCreated,documentsEmailed},{headers:{"Cache-Control":"no-store"}});
 }
