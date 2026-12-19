@@ -135,6 +135,10 @@
 - A configuração traz o QR Code e o campo de confirmação em sequência. Os códigos de recuperação ficam junto da ação de entrada, e a tela orienta o uso da passkey depois do primeiro acesso.
 - Lint, TypeScript e 19 testes passaram.
 
+## Criação do painel
+
+- Na criação do painel, a interface aceita o nome da pessoa ou da empresa e oferece país por nome e fuso por cidade. A lista foi verificada com 249 códigos de país e 419 fusos reconhecidos pelo Node.js 22, incluindo Brasília e Salvador.
+
 ## Acesso com Google
 
 - Vinculação automática do Gmail após validação do perfil Google e do e-mail já verificado no Expirion. O vínculo é gravado pelo identificador Google, em transação, preservando vínculos existentes. Endereços de outros domínios passam pela confirmação por código no primeiro acesso.
