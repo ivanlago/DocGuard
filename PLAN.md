@@ -156,3 +156,11 @@
 
 - As rotas `/privacidade` e `/exclusao-de-dados` são públicas e aparecem no rodapé da página inicial.
 - Pedidos de privacidade e exclusão são recebidos pelo canal público `contato@isl.digital`. A página de exclusão orienta sobre o pedido de exclusão da conta ou dos dados recebidos do Facebook.
+
+## Fase 1 do lançamento — alertas de documentos
+
+- Migração `0014_document_alerts`: `document_alerts_enabled` e `document_alert_days` (padrão 30, 15, 7, 1 e 0) em `organizations`, `responsible_id` em `documents` com FK composta para `memberships` e tabela `document_notices` com unicidade por organização, documento, validade e faixa.
+- O cron diário existente (`/api/jobs/lotes`) registra os alertas de documentos (vencido gera faixa -1; arquivado ou sem validade não gera) e envia um e-mail-resumo diário por destinatário via Resend, atrás de `DOCUMENT_ALERT_EMAIL_ENABLED`, com histórico de envio/falha/ignorado.
+- Configurações ganharam o painel de alertas (liga/desliga, faixas e histórico) e o formulário de documento, o responsável pelos alertas.
+- Testes com PostgreSQL embarcado cobrem faixas, idempotência, vencido, arquivado, empresa desligada, isolamento entre empresas, edição de validade, responsável e validação das faixas.
+- Para publicar: aplicar a migração, conceder as permissões do papel de runtime descritas no README e definir `DOCUMENT_ALERT_EMAIL_ENABLED=true` na Vercel.

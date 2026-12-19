@@ -99,6 +99,13 @@
       "when": 1797661787708,
       "tag": "0013_batch_notice_webhooks",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797696610863,
+      "tag": "0014_document_alerts",
+      "breakpoints": true
     }
   ]
 }
