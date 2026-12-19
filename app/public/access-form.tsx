@@ -46,6 +46,7 @@ export function AccessForm({ mode, planId, error }: {
   const providers = enabledSocialProviders().filter(provider => !signup || provider === "google");
   const codes = emailCodeEnabled();
   const accountNotLinked = error === "OAuthAccountNotLinked";
+  const codePath = signup ? "/codigo?finalidade=cadastro" + (plan ? "&plano=" + plan.id : "") : "/codigo";
   return <main className="wrap section"><div className="card access">
     <Link href={signup && plan ? "/precos" : "/"}>← {signup && plan ? "Ver planos" : "Página inicial"}</Link>
     <h1>{signup ? "Crie sua conta no Expirion" : "Entrar no Expirion"}</h1>
@@ -55,7 +56,7 @@ export function AccessForm({ mode, planId, error }: {
       {accountNotLinked && <div role="alert" className="mfa-step">
         <strong>Esse login ainda não está vinculado no Expirion.</strong>
         <p>{signup ? "Confirme seu e-mail com um código para criar a conta. " : "Entre com o e-mail já cadastrado no Expirion. "}Depois, abra <strong>Minha conta</strong> para vincular o provedor.</p>
-        {codes && <Link className="button" href={signup ? registrationPath("/codigo", plan?.id, {finalidade:"cadastro"}) : "/codigo"}>
+        {codes && <Link className="button" href={codePath}>
           {signup ? "Criar conta com código por e-mail" : "Entrar com código por e-mail"}
         </Link>}
       </div>}
@@ -73,7 +74,7 @@ export function AccessForm({ mode, planId, error }: {
         ? "Informe um endereço de e-mail válido."
         : "Não foi possível concluir o acesso. Tente novamente ou escolha o acesso por e-mail."}</p>}
       {codes ? <div className="workspace-actions">
-        {!accountNotLinked && <Link className="quiet-button" href={signup ? "/codigo?finalidade=cadastro" + (plan ? "&plano=" + plan.id : "") : "/codigo"}>Receber código por e-mail</Link>}
+        {!accountNotLinked && <Link className="quiet-button" href={codePath}>Receber código por e-mail</Link>}
         {!signup && <Link className="quiet-button" href="/codigo?metodo=senha">Entrar com e-mail e senha</Link>}
       </div> : <form action={requestAccess.bind(null, mode, plan?.id)} className="access-form">
         <label htmlFor="email">E-mail</label>
