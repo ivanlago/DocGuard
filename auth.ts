@@ -141,22 +141,26 @@ export const { handlers, auth, signIn, signOut } = NextAuth((request) => {
           const proof = request.cookies.get(googleLinkCookie + "-" + social)?.value;
           const current = token ? await adapter.getSessionAndUser!(token) : null;
           const linked = await adapter.getUserByAccount!({ provider: account.provider, providerAccountId: account.providerAccountId });
+          const gmail = social === "google" ? verifiedGmailAddress(profile,account.providerAccountId) : null;
           if (!token || !current || current.session.expires <= new Date()) {
             if (proof) return false;
             if (linked) return true;
-            if (social === "google") {
-              const gmail = verifiedGmailAddress(profile,account.providerAccountId);
-              if (gmail && gmail === user.email) {
-                const existing = await adapter.getUserByEmail!(gmail);
-                if (!existing || await linkVerifiedGmail(database,gmail,account.providerAccountId)) return true;
-              }
+            if (gmail && gmail === user.email) {
+              const existing = await adapter.getUserByEmail!(gmail);
+              if (!existing || await linkVerifiedGmail(database,gmail,account.providerAccountId)) return true;
             }
+            console.info("Vínculo OAuth recusado",social,"sem sessão compatível");
             return "/login?error=OAuthAccountNotLinked";
           }
           if (linked) return linked.id === current.user.id;
-          if (!validGoogleLink(proof, token, authSecret, Date.now(), social)) return "/login?error=OAuthAccountNotLinked";
+          const explicitLink = validGoogleLink(proof, token, authSecret, Date.now(), social);
+          if (!explicitLink && (!gmail || gmail !== current.user.email || !current.user.emailVerified)) {
+            console.info("Vínculo OAuth recusado",social,"sessão sem prova de vínculo para a conta selecionada");
+            return "/login?error=OAuthAccountNotLinked";
+          }
           if (social === "google" && (typeof profile?.email !== "string" || current.user.email !== profile.email.trim().toLowerCase())) return false;
-          return process.env.MFA_REQUIRED !== "true" || await readMfaSession(database, current.user.id, token);
+          if (process.env.MFA_REQUIRED === "true" && !await readMfaSession(database, current.user.id, token)) return false;
+          return explicitLink || !!gmail && await linkVerifiedGmail(database,gmail,account.providerAccountId);
         }
         if (provider !== loginProvider && provider !== signupProvider) return false;
         const registered = "emailVerified" in user && !!user.emailVerified;
@@ -173,7 +177,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth((request) => {
     },
     logger: {
       error(error) {
-        console.error("Falha de autenticação", error.name);
+        const type = "type" in error && typeof error.type === "string" ? error.type : error.name;
+        const check = type === "InvalidCheck" ? error.message.match(/^(state|pkceCodeVerifier|nonce) (cookie was missing|value could not be parsed)/)?.[0] : undefined;
+        console.error("Falha de autenticação", type, check ?? "");
       },
     },
   };
