@@ -13,9 +13,11 @@ export async function POST(request: Request) {
   const plan = findCommercialPlan(form.get("plan"));
   if (!plan || !organizationId) return new Response(null, { status: 400 });
   try {
-    const url = await createCheckoutSession(getDatabase(), user.id, organizationId, plan.id);
-    if (!url) return new Response(null, { status: 404 });
-    return Response.redirect(url, 303);
+    // Quem já tem assinatura no provedor é desviado para o Billing Portal
+    // (ou de volta às configurações), nunca para um segundo Checkout.
+    const result = await createCheckoutSession(getDatabase(), user.id, organizationId, plan.id);
+    if (!result) return new Response(null, { status: 404 });
+    return Response.redirect(result.url, 303);
   } catch (error) {
     if (error instanceof BillingConfigError) {
       return Response.redirect(

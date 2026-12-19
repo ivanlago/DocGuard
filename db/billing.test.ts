@@ -9,7 +9,9 @@ import { mutateWorkspace } from "../services/workspace";
 import {
   addOrganizationMember, BillingLimitError, processStripeEvent, readBillingOverview, readSubscription,
 } from "../services/billing";
-import { createCheckoutSession, createPortalSession, type StripeBillingClient } from "../services/stripe-billing";
+import {
+  checkoutIdempotencyKey, createCheckoutSession, createPortalSession, type StripeBillingClient,
+} from "../services/stripe-billing";
 
 const client = new PGlite();
 const db = drizzle(client);
@@ -189,7 +191,7 @@ it("checkout e portal usam cliente mockado, preço da moeda e trial vigente", as
   };
 
   await expect(createCheckoutSession(db, owner, organization.id, "pro", stripe, env))
-    .resolves.toBe("https://checkout.stripe.test/session");
+    .resolves.toEqual({ kind: "checkout", url: "https://checkout.stripe.test/session" });
   const session = calls[1];
   expect(session.mode).toBe("subscription");
   expect(session.customer).toBe("cus_mock");
@@ -202,4 +204,91 @@ it("checkout e portal usam cliente mockado, preço da moeda e trial vigente", as
     .resolves.toBe("https://billing.stripe.test/portal");
   // Quem não é owner/admin não abre checkout da empresa.
   await expect(createCheckoutSession(db, member, organization.id, "pro", stripe, env)).resolves.toBeNull();
+});
+
+it("quem já assina não ganha segundo checkout; cancelada/expirada pode assinar de novo", async () => {
+  const organization = await createOrganization(db, owner, { ...input, name: "Anti-duplicada", plan: "pro" });
+  const checkoutCalls: { params: Record<string, unknown>; options?: Record<string, unknown> }[] = [];
+  const portalCalls: Record<string, unknown>[] = [];
+  const stripe = {
+    customers: { create: async () => ({ id: "cus_dup" }) },
+    checkout: { sessions: { create: async (params: Record<string, unknown>, options?: Record<string, unknown>) => {
+      checkoutCalls.push({ params, options });
+      return { url: "https://checkout.stripe.test/session" };
+    } } },
+    billingPortal: { sessions: { create: async (params: Record<string, unknown>) => {
+      portalCalls.push(params);
+      return { url: "https://billing.stripe.test/portal" };
+    } } },
+  } as unknown as StripeBillingClient;
+  const env = { AUTH_URL: "https://expirion.cloud", STRIPE_PRICE_PRO_BRL: "price_pro_brl" };
+  const now = new Date("2026-12-19T18:00:00Z");
+  const future = new Date(now.getTime() + 10 * 86400000);
+  const past = new Date(now.getTime() - 86400000);
+
+  // Trial local sem assinatura no provedor: pode assinar, com idempotência.
+  await expect(createCheckoutSession(db, owner, organization.id, "pro", stripe, env, now))
+    .resolves.toEqual({ kind: "checkout", url: "https://checkout.stripe.test/session" });
+  expect(checkoutCalls).toHaveLength(1);
+  expect(checkoutCalls[0].options).toEqual({
+    idempotencyKey: checkoutIdempotencyKey(organization.id, "pro", "BRL", now),
+  });
+  // Mesma janela = mesma chave (clique duplo); janela/plano novos = chave nova.
+  expect(checkoutIdempotencyKey(organization.id, "pro", "BRL", new Date(now.getTime() + 60000)))
+    .toBe(checkoutIdempotencyKey(organization.id, "pro", "BRL", now));
+  expect(checkoutIdempotencyKey(organization.id, "pro", "BRL", new Date(now.getTime() + 16 * 60000)))
+    .not.toBe(checkoutIdempotencyKey(organization.id, "pro", "BRL", now));
+  expect(checkoutIdempotencyKey(organization.id, "starter", "BRL", now))
+    .not.toBe(checkoutIdempotencyKey(organization.id, "pro", "BRL", now));
+
+  // Assinatura vigente no provedor (trialing/active/past_due): vai ao portal.
+  for (const status of ["trialing", "active", "past_due"] as const) {
+    await setSubscription(organization.id, {
+      status, providerCustomerId: "cus_dup", providerSubscriptionId: "sub_dup",
+      currentPeriodEnd: future, cancelAt: null, trialEndsAt: status === "trialing" ? future : null,
+    });
+    await expect(createCheckoutSession(db, owner, organization.id, "business", stripe, env, now))
+      .resolves.toEqual({ kind: "portal", url: "https://billing.stripe.test/portal" });
+  }
+  // Cancelamento agendado dentro do período também desvia para o portal.
+  await setSubscription(organization.id, { status: "active", cancelAt: future });
+  await expect(createCheckoutSession(db, owner, organization.id, "starter", stripe, env, now))
+    .resolves.toMatchObject({ kind: "portal" });
+  // Cancelada ainda dentro do período pago: sem nova cobrança em duplicidade.
+  await setSubscription(organization.id, { status: "canceled", cancelAt: null, currentPeriodEnd: future });
+  await expect(createCheckoutSession(db, owner, organization.id, "pro", stripe, env, now))
+    .resolves.toMatchObject({ kind: "portal" });
+  expect(checkoutCalls).toHaveLength(1);
+  expect(portalCalls.length).toBeGreaterThanOrEqual(5);
+  expect(portalCalls[0].customer).toBe("cus_dup");
+
+  // Sem cliente no provedor para abrir o portal: volta às configurações.
+  await setSubscription(organization.id, { status: "active", providerCustomerId: null });
+  await expect(createCheckoutSession(db, owner, organization.id, "pro", stripe, env, now))
+    .resolves.toMatchObject({ kind: "already-subscribed" });
+  expect(checkoutCalls).toHaveLength(1);
+
+  // Cancelada fora do período e incomplete_expired podem assinar de novo.
+  await setSubscription(organization.id, {
+    status: "canceled", providerCustomerId: "cus_dup", currentPeriodEnd: past,
+  });
+  await expect(createCheckoutSession(db, owner, organization.id, "pro", stripe, env, now))
+    .resolves.toMatchObject({ kind: "checkout" });
+  await setSubscription(organization.id, { status: "incomplete_expired", currentPeriodEnd: null });
+  await expect(createCheckoutSession(db, owner, organization.id, "pro", stripe, env, now))
+    .resolves.toMatchObject({ kind: "checkout" });
+  expect(checkoutCalls).toHaveLength(3);
+});
+
+it("empresa legada sem linha de assinatura pode assinar normalmente", async () => {
+  const organization = await createOrganization(db, owner, { ...input, name: "Legado checkout" });
+  await db.delete(subscriptions).where(eq(subscriptions.organizationId, organization.id));
+  const stripe = {
+    customers: { create: async () => ({ id: "cus_legado" }) },
+    checkout: { sessions: { create: async () => ({ url: "https://checkout.stripe.test/session" }) } },
+    billingPortal: { sessions: { create: async () => ({ url: "https://billing.stripe.test/portal" }) } },
+  } as unknown as StripeBillingClient;
+  const env = { AUTH_URL: "https://expirion.cloud", STRIPE_PRICE_STARTER_BRL: "price_starter_brl" };
+  await expect(createCheckoutSession(db, owner, organization.id, "starter", stripe, env))
+    .resolves.toEqual({ kind: "checkout", url: "https://checkout.stripe.test/session" });
 });

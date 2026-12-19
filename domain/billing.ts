@@ -52,6 +52,35 @@ export function billingAccess(subscription: SubscriptionSnapshot | null | undefi
   }
 }
 
+// Assinatura já existente no provedor: novo Checkout criaria uma segunda
+// assinatura/cobrança, então troca de plano e regularização são no Billing
+// Portal. Trial local (sem providerSubscriptionId) ainda pode assinar, assim
+// como canceled/incomplete_expired fora do período pago.
+export function hasProviderSubscription(
+  subscription: (SubscriptionSnapshot & { providerSubscriptionId?: string | null }) | null | undefined,
+  now = new Date(),
+) {
+  if (!subscription?.providerSubscriptionId) return false;
+  if (subscription.cancelAt && subscription.cancelAt > now) return true;
+  switch (subscription.status) {
+    case "trialing":
+    case "active":
+    case "past_due":
+    // Pagamento em andamento/pendente ou coleta pausada também já têm uma
+    // assinatura no provedor; o caminho é o portal, não outro Checkout.
+    case "incomplete":
+    case "unpaid":
+    case "paused":
+      return true;
+    case "canceled":
+      // Cancelada mas ainda dentro do período pago: assinar de novo agora
+      // cobraria em duplicidade pelo período já pago.
+      return Boolean(subscription.currentPeriodEnd && subscription.currentPeriodEnd > now);
+    case "incomplete_expired":
+      return false;
+  }
+}
+
 export function effectivePlan(subscription: SubscriptionSnapshot | null | undefined, now = new Date()) {
   if (!subscription) return null; // legado: sem limite
   if (subscription.status === "trialing" && billingAccess(subscription, now) === "full") {

@@ -3,7 +3,8 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { memberships, organizations, subscriptions, users } from "../db/schema";
 import type { BillingCurrency, CommercialPlanId } from "../domain/commercial-plans";
-import { readSubscription, stripePriceId } from "./billing";
+import { hasProviderSubscription } from "../domain/billing";
+import { readSubscription, snapshotOf, stripePriceId } from "./billing";
 
 export class BillingConfigError extends Error {}
 
@@ -41,27 +42,61 @@ function appOrigin(env: Record<string, string | undefined>) {
   return new URL(url).origin;
 }
 
+export type CheckoutResult =
+  | { kind: "checkout"; url: string }
+  | { kind: "portal"; url: string }
+  | { kind: "already-subscribed"; url: string };
+
+// Janela da chave de idempotência do Checkout: clique duplo ou retry dentro
+// dela devolve a mesma sessão na Stripe, sem criar outra assinatura.
+export const checkoutIdempotencyWindowMs = 15 * 60 * 1000;
+
+export function checkoutIdempotencyKey(
+  organizationId: string, planId: CommercialPlanId, currency: BillingCurrency, now: Date,
+) {
+  const window = Math.floor(now.getTime() / checkoutIdempotencyWindowMs);
+  return `checkout:${organizationId}:${planId}:${currency}:${window}`;
+}
+
 // Checkout hospedado da Stripe: nenhum dado de cartão passa pelo Expirion.
 // Upgrade/downgrade de assinatura existente é feito no Billing Portal, com
 // efeito no próximo ciclo (configuração do portal na Stripe, sem pró-rata).
+// Quem já tem assinatura no provedor nunca ganha um segundo Checkout: é
+// desviado para o portal (ou de volta às configurações, se o portal não
+// puder ser aberto), evitando assinatura/cobrança duplicada quando o
+// webhook atrasa ou o usuário clica de novo.
 export async function createCheckoutSession<T extends PgQueryResultHKT>(
   db: PgDatabase<T>, actorId: string, organizationId: string, planId: CommercialPlanId,
   stripe: StripeBillingClient = getStripe(), env: Record<string, string | undefined> = process.env, now = new Date(),
-) {
+): Promise<CheckoutResult | null> {
   const scope = await managedOrganization(db, actorId, organizationId);
   if (!scope) return null;
+  const existing = await readSubscription(db, organizationId);
+  const origin = appOrigin(env);
+  const settings = origin + "/workspace/" + organizationId + "/configuracoes";
+  if (hasProviderSubscription(
+    existing ? { ...snapshotOf(existing)!, providerSubscriptionId: existing.providerSubscriptionId } : null, now,
+  )) {
+    if (existing?.providerCustomerId) {
+      const portal = await stripe.billingPortal.sessions.create({
+        customer: existing.providerCustomerId,
+        return_url: settings + "#assinatura",
+      });
+      if (portal.url) return { kind: "portal", url: portal.url };
+    }
+    return { kind: "already-subscribed", url: settings + "?assinatura=ja-assinante#assinatura" };
+  }
   const currency = (["BRL", "USD", "EUR"].includes(scope.organization.currency)
     ? scope.organization.currency : "BRL") as BillingCurrency;
   const priceId = stripePriceId(planId, currency, env);
   if (!priceId) throw new BillingConfigError(`Preço Stripe não configurado para ${planId}/${currency}.`);
 
-  const existing = await readSubscription(db, organizationId);
   let customerId = existing?.providerCustomerId ?? null;
   if (!customerId) {
     const customer = await stripe.customers.create({
       email: scope.email, name: scope.organization.name,
       metadata: { organizationId },
-    });
+    }, { idempotencyKey: `customer:${organizationId}` });
     customerId = customer.id;
     if (existing) {
       await db.update(subscriptions).set({ providerCustomerId: customerId, updatedAt: now })
@@ -69,8 +104,6 @@ export async function createCheckoutSession<T extends PgQueryResultHKT>(
     }
   }
 
-  const origin = appOrigin(env);
-  const settings = origin + "/workspace/" + organizationId + "/configuracoes";
   // Trial local ainda vigente vira trial na Stripe, sem pedir cartão antes.
   const trialEnd = existing?.status === "trialing" && existing.trialEndsAt && existing.trialEndsAt > now
     && !existing.providerSubscriptionId
@@ -94,8 +127,8 @@ export async function createCheckoutSession<T extends PgQueryResultHKT>(
     metadata: { organizationId, plan: planId },
     success_url: settings + "?assinatura=sucesso#assinatura",
     cancel_url: settings + "?assinatura=cancelado#assinatura",
-  });
-  return session.url;
+  }, { idempotencyKey: checkoutIdempotencyKey(organizationId, planId, currency, now) });
+  return session.url ? { kind: "checkout", url: session.url } : null;
 }
 
 export async function createPortalSession<T extends PgQueryResultHKT>(
