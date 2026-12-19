@@ -78,6 +78,7 @@ export const organizations = pgTable("organizations", {
   currency: text().notNull(),
   locale: text().notNull(),
   expiryWindow: integer("expiry_window").default(30).notNull(),
+  selectedPlan: text("selected_plan", { enum: ["starter", "pro", "business"] }),
   documentAlertsEnabled: boolean("document_alerts_enabled").default(false).notNull(),
   documentAlertDays: integer("document_alert_days").array().default(sql`ARRAY[30,15,7,1,0]`).notNull(),
   ...timestamps(),
@@ -327,3 +328,41 @@ export const labelReadings = pgTable("label_readings", {
   reading: jsonb().notNull(),
   createdAt: timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
 }, (table) => [primaryKey({columns:[table.fileId,table.sourceVersion]})]);
+
+export const subscriptionStatus = pgEnum("subscription_status", [
+  "trialing", "active", "past_due", "canceled", "incomplete", "incomplete_expired", "unpaid", "paused",
+]);
+
+// Assinatura local é a fonte da verdade do app; o provedor (Stripe hoje, outro
+// depois) só alimenta esta tabela via Checkout/webhooks.
+export const subscriptions = pgTable("subscriptions", {
+  id: uuid().primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().unique().references(() => organizations.id),
+  provider: text().notNull().default("stripe"),
+  providerCustomerId: text("provider_customer_id"),
+  providerSubscriptionId: text("provider_subscription_id"),
+  plan: text({ enum: ["starter", "pro", "business"] }).notNull(),
+  status: subscriptionStatus().notNull().default("trialing"),
+  currency: text().notNull().default("BRL"),
+  currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
+  trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+  pastDueSince: timestamp("past_due_since", { withTimezone: true }),
+  cancelAt: timestamp("cancel_at", { withTimezone: true }),
+  ...timestamps(),
+}, (table) => [
+  unique("subscriptions_provider_subscription_key").on(table.provider, table.providerSubscriptionId),
+  index("subscriptions_provider_customer_idx").on(table.provider, table.providerCustomerId),
+]);
+
+export const billingEvents = pgTable("billing_events", {
+  id: uuid().primaryKey().defaultRandom(),
+  provider: text().notNull(),
+  eventId: text("event_id").notNull(),
+  type: text().notNull(),
+  organizationId: uuid("organization_id").references(() => organizations.id),
+  processedAt: timestamp("processed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  unique("billing_events_provider_event_key").on(table.provider, table.eventId),
+  index("billing_events_org_created_idx").on(table.organizationId, table.createdAt),
+]);

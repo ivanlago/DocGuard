@@ -123,8 +123,7 @@
 - Continuação local nas migrações `0008` a `0011`. Catálogo de categorias por organização, alertas por categoria, produto e lote, filtros compartilhados com o CSV, documentos vinculados, providências personalizadas, arquivos privados e histórico de alertas com agendamento diário.
 - A validação no PostgreSQL embarcado cobre precedência de regras, isolamento de vínculos e anexos, registro de providências e ausência de duplicação no agendamento.
 - Continuação local nas migrações `0012` e `0013`. Leitura assistida de imagens com sugestões revisadas manualmente e origem por versão do arquivo. E-mail por adesão da organização, escalonamento para a gestão, histórico de aceite pelo provedor, CSV de lotes, API paginada com sessão e webhook assinado por organização.
-- Continuação local com conferência de dados GS1 DataMatrix fornecidos por leitor ou impressos no rótulo e token de leitura da API restrito à organização configurada. A conferência mantém a gravação manual.
-- Continuam pendentes leitura de DataMatrix pela câmera, WhatsApp, XLSX, internacionalização e limites por assinatura. A configuração comercial atual registra interesse em planos.
+- Continuam pendentes GS1 DataMatrix, WhatsApp, XLSX, credenciais para consumo autônomo da API, internacionalização e limites por assinatura. A configuração comercial atual registra interesse em planos.
 - No Neon de produção, os serviços do commit publicado cadastraram um produto, um lote e dois arquivos PNG sintéticos. A leitura de metadados e dos bytes coincidiu com o arquivo original. A transação foi revertida. O teste usou a conexão proprietária porque o Neon não permite alternar para o papel de runtime nessa conexão. A validação da interface autenticada depende de uma sessão aberta.
 
 ## Confirmação de cadastro
@@ -164,3 +163,12 @@
 - Configurações ganharam o painel de alertas (liga/desliga, faixas e histórico) e o formulário de documento, o responsável pelos alertas.
 - Testes com PostgreSQL embarcado cobrem faixas, idempotência, vencido, arquivado, empresa desligada, isolamento entre empresas, edição de validade, responsável e validação das faixas.
 - Para publicar: aplicar a migração, conceder as permissões do papel de runtime descritas no README e definir `DOCUMENT_ALERT_EMAIL_ENABLED=true` na Vercel.
+
+## Fase 2 do lançamento — cobrança com Stripe
+
+- Migração `0015_billing_subscriptions`: `organizations.selected_plan`, tabela `subscriptions` (provider, ids do provedor, plano, status, período, trial, carência, cancelamento) e `billing_events` com unicidade provider + event_id para idempotência de webhook. Campo `provider` prepara um segundo provedor (ex.: Asaas/Pix) sem reescrever a cobrança.
+- Cadastro persiste o plano escolhido e abre trial local de 14 dias sem cartão, com limites do Pro. Limites contam documentos ativos e membros, com enforcement no servidor dentro da transação (criar documento e adicionar membro). Carência de 7 dias após fatura vencida; depois, somente leitura sem apagar dados. Empresa sem assinatura (legado) segue sem limites até assinar.
+- Checkout hospedado e Billing Portal da Stripe via rotas de servidor (`/api/billing/checkout`, `/api/billing/portal`); webhook `/api/webhooks/stripe` verifica assinatura e trata checkout, ciclo de assinatura e pagamento de fatura. Preços BRL 49,90/149,90/399,90 e USD/EUR 12/39/99 via variáveis `STRIPE_PRICE_*`. Troca de plano/cancelamento no próximo ciclo, sem pró-rata (configuração do portal).
+- Configurações ganharam o painel Assinatura (plano, status, uso versus limite, botões Checkout/Portal).
+- Testes PGlite + Stripe mockado cobrem trial, limites (ativo versus arquivado, membros), somente leitura, carência, legado, idempotência e transições do webhook, e parâmetros de Checkout/Portal. Nenhuma chamada real à Stripe nos testes.
+- Para publicar: registrar a `0014` no histórico do Drizzle de produção antes do próximo `db:migrate`, aplicar a `0015` com GRANT do papel de runtime, criar produtos/preços e webhook na Stripe (teste antes de live) e preencher as variáveis na Vercel.

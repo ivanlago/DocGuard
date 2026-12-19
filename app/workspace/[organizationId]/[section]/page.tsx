@@ -12,6 +12,10 @@ import { ProductModule, ProductModuleSetting } from "../product-module";
 import { monitoringEnabled, readProductMonitoring } from "../../../../services/product-monitoring";
 import { productCopy } from "../../../../domain/product-monitoring-copy";
 import { documentAlertDayOptions } from "../../../../services/document-notices";
+import { BillingLimitError, readBillingOverview } from "../../../../services/billing";
+import { subscriptionStatusLabels } from "../../../../domain/billing";
+import { commercialPlans, findCommercialPlan, formatPlanPrice, type BillingCurrency } from "../../../../domain/commercial-plans";
+import { stripeConfigured } from "../../../../services/stripe-billing";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
@@ -34,6 +38,9 @@ async function saveChanges(organizationId: string, section: Section, form: FormD
     if (form.get("action") === "settings") raw.documentAlertDays = form.getAll("documentAlertDays");
     saved = await mutateWorkspace(getDatabase(), user.id, organizationId, raw);
   } catch (error) {
+    if (error instanceof BillingLimitError) {
+      redirect(page + "?resultado=" + (error.reason === "documents" ? "limite-documentos" : "somente-leitura"));
+    }
     const duplicate = error instanceof Error && (error.cause as { code?: string } | undefined)?.code === "23505";
     if (error instanceof ZodError || error instanceof WorkspaceInputError || duplicate) {
       const target = z.uuid().safeParse(form.get("id"));
@@ -48,7 +55,7 @@ async function saveChanges(organizationId: string, section: Section, form: FormD
 }
 
 type Params = { organizationId: string; section: string };
-type Search = { q?: string; status?: string; mes?: string; resultado?: string; editar?: string; produto?: string; lote?: string };
+type Search = { q?: string; status?: string; mes?: string; resultado?: string; editar?: string; produto?: string; lote?: string; assinatura?: string };
 
 export default async function OrganizationSection({ params, searchParams }: { params: Promise<Params>; searchParams: Promise<Search> }) {
   const [{ organizationId, section: slug }, search, { user }] = await Promise.all([params, searchParams, requireSession()]);
@@ -187,6 +194,37 @@ export default async function OrganizationSection({ params, searchParams }: { pa
         const formatter = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: organization.timezone });
         const mailLabels: Record<string, string> = { pending: "Pendente", sent: "Enviado", failed: "Falhou", skipped: "Ignorado" };
         const thresholdLabel = (threshold: number) => threshold < 0 ? "Vencido" : threshold === 0 ? "No vencimento" : threshold + (threshold === 1 ? " dia antes" : " dias antes");
+        const billing = await readBillingOverview(db, organizationId);
+        const billingCurrency = (["BRL", "USD", "EUR"].includes(organization.currency) ? organization.currency : "BRL") as BillingCurrency;
+        const currentPlan = billing.subscription ? findCommercialPlan(billing.subscription.plan) : undefined;
+        const billingDate = (value: Date | null | undefined) => value ? formatter.format(value) : "—";
+        const billingPanel = async () => <section className="card panel" id="assinatura"><h2>Assinatura</h2>
+          {search.assinatura === "sucesso" && <p role="status">Assinatura registrada. A confirmação pode levar alguns instantes.</p>}
+          {search.assinatura === "cancelado" && <p role="status">Checkout cancelado; nenhuma cobrança foi feita.</p>}
+          {search.assinatura === "indisponivel" && <p role="alert">Cobrança ainda não configurada neste ambiente.</p>}
+          {billing.subscription ? <>
+            <p>Plano <strong>{currentPlan?.name}</strong> · {formatPlanPrice(billing.subscription.plan, billingCurrency, organization.locale)}/mês · {subscriptionStatusLabels[billing.subscription.status]}</p>
+            {billing.subscription.status === "trialing" && <p className="muted">Teste grátis até {billingDate(billing.subscription.trialEndsAt)}, com limites do plano Pro. Sem cartão cadastrado, o acesso vira somente leitura ao fim do teste.</p>}
+            {billing.access === "grace" && <p role="alert">Pagamento pendente. Regularize para não entrar em somente leitura após a carência de 7 dias.</p>}
+            {billing.access === "readonly" && <p role="alert">Acesso somente leitura: assine ou regularize o pagamento para voltar a cadastrar. Seus dados continuam salvos.</p>}
+            {billing.subscription.currentPeriodEnd && billing.subscription.status !== "trialing" && <p className="muted">Período atual até {billingDate(billing.subscription.currentPeriodEnd)}{billing.subscription.cancelAt ? " · cancelamento agendado" : ""}.</p>}
+          </> : <p className="muted">Empresa anterior à cobrança: sem assinatura e sem limites até assinar um plano.</p>}
+          {billing.limits
+            ? <p className="muted">Uso: {billing.usage.documents} de {billing.limits.documents} documentos ativos · {billing.usage.members} de {billing.limits.members} membros.</p>
+            : <p className="muted">Uso: {billing.usage.documents} documentos ativos · {billing.usage.members} membros.</p>}
+          {stripeConfigured() ? <div className="record-actions">
+            {commercialPlans.map((plan) => <form key={plan.id} action="/api/billing/checkout" method="post">
+              <input type="hidden" name="organizationId" value={organizationId} />
+              <input type="hidden" name="plan" value={plan.id} />
+              <button className="button" type="submit">{billing.subscription?.providerSubscriptionId ? "Mudar para " : "Assinar "}{plan.name}</button>
+            </form>)}
+            {billing.subscription?.providerCustomerId && <form action="/api/billing/portal" method="post">
+              <input type="hidden" name="organizationId" value={organizationId} />
+              <button className="quiet-button" type="submit">Gerenciar assinatura e faturas</button>
+            </form>}
+          </div> : <p className="muted">Cobrança ainda não configurada neste ambiente.</p>}
+          <small className="muted">Pagamento processado pela Stripe (cartão e boleto em BRL). Troca de plano e cancelamento valem no próximo ciclo, sem pró-rata.</small>
+        </section>;
         const preservedAlerts = <>{organization.documentAlertsEnabled && <input type="hidden" name="documentAlertsEnabled" value="on" />}
           {organization.documentAlertDays.map((day) => <input key={day} type="hidden" name="documentAlertDays" value={day} />)}</>;
         return <><ProductModuleSetting id={organizationId} enabled={productsEnabled} /><EditPanel title="Preferências da empresa" action="settings" save={save} id="preferencias">
@@ -204,7 +242,7 @@ export default async function OrganizationSection({ params, searchParams }: { pa
             rows={notices.map((notice) => ({ id: notice.id, cells: [notice.title, civilDate(notice.expiryDate),
               thresholdLabel(notice.threshold), notice.mailState ? mailLabels[notice.mailState] : "—",
               formatter.format(notice.createdAt)] }))} />
-        </section><EditPanel title={editing ? "Editar categoria" : "Nova categoria"} action="category" save={save} editing={editing?.id} back={sectionUrl}>
+        </section>{await billingPanel()}<EditPanel title={editing ? "Editar categoria" : "Nova categoria"} action="category" save={save} editing={editing?.id} back={sectionUrl}>
           <Field name="name" label="Nome da categoria" value={editing?.name} /><label className="check-field"><input name="requiresExpiry" type="checkbox" defaultChecked={editing?.requiresExpiry} /> Exigir data de validade</label>
         </EditPanel><section className="card panel"><h2>Categorias</h2><DataTable headers={["Categoria", "Validade obrigatória", "Ações"]} empty="Nenhuma categoria cadastrada."
           rows={rows.map(({ id, name, requiresExpiry }) => ({ id, cells: [name, requiresExpiry ? "Sim" : "Não", editLink(id, name)] }))} /></section></>;
@@ -214,5 +252,5 @@ export default async function OrganizationSection({ params, searchParams }: { pa
     return { organization, productsEnabled, content: await render() };
   });
   if (!screen) notFound();
-  return <Shell organization={screen.organization} section={section} productsEnabled={screen.productsEnabled}>{search.resultado === "erro" && <p className="card panel" role="alert">{section === "produtos" ? productCopy.error : "Confira os campos e verifique se o registro já existe."}</p>}{search.resultado === "salvo" && <p className="card panel" role="status">{productCopy.saved}</p>}{screen.content}</Shell>;
+  return <Shell organization={screen.organization} section={section} productsEnabled={screen.productsEnabled}>{search.resultado === "limite-documentos" && <p className="card panel" role="alert">Limite de documentos ativos do plano atingido. Arquive documentos ou faça upgrade em Configurações → Assinatura.</p>}{search.resultado === "somente-leitura" && <p className="card panel" role="alert">Acesso somente leitura no momento. Regularize a assinatura em Configurações → Assinatura para voltar a cadastrar.</p>}{search.resultado === "erro" && <p className="card panel" role="alert">{section === "produtos" ? productCopy.error : "Confira os campos e verifique se o registro já existe."}</p>}{search.resultado === "salvo" && <p className="card panel" role="status">{productCopy.saved}</p>}{screen.content}</Shell>;
 }
