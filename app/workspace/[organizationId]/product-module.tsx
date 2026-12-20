@@ -8,10 +8,10 @@ import { saveMonitoringFile } from "../../../services/monitoring-files";
 import { defaultAlertDays, dispositions, filterMonitoredBatches, mutateProductMonitoring, readProductMonitoring } from "../../../services/product-monitoring";
 import type { BatchFilters } from "../../../services/product-monitoring";
 import { documentLabels, WorkspaceInputError } from "../../../services/workspace";
+import { can, canBeAlertResponsible, type MemberRole } from "../../../domain/permissions";
 import { requireSession } from "../session";
 import { civilDate, DataTable, EditPanel, Field } from "./fields";
 import { LabelReview } from "./label-review";
-import { Gs1Review } from "./gs1-review";
 
 type Search = BatchFilters & { produto?:string; lote?:string; resultado?:string };
 type Data = Awaited<ReturnType<typeof readProductMonitoring>>;
@@ -77,7 +77,9 @@ async function importBatches(organizationId:string,form:FormData) {
   redirect(path + "?resultado=salvo");
 }
 
-export function ProductModule({id,data,search,timezone}: {id:string;data:Data;search:Search;timezone:string}) {
+export function ProductModule({id,data,search,timezone,role}: {id:string;data:Data;search:Search;timezone:string;role:MemberRole}) {
+  const canWrite = can(role, "write-content");
+  const canSettings = can(role, "settings");
   const path = "/workspace/" + id + "/produtos";
   const save = saveProductModule.bind(null,id);
   const products = new Map(data.products.map(product => [product.id,product]));
@@ -102,7 +104,7 @@ export function ProductModule({id,data,search,timezone}: {id:string;data:Data;se
     {name:"responsavel", label:copy.responsible, value:responsavel, options:[...people]},
   ];
   return <>
-    {process.env.PRODUCT_ALERT_EMAIL_ENABLED === "true" && <section className="card panel">
+    {canSettings && process.env.PRODUCT_ALERT_EMAIL_ENABLED === "true" && <section className="card panel">
       <h2>{copy.noticeEmail}</h2><p>{copy.noticeEmailHelp}</p>
       <form action={save}>
         <input name="action" type="hidden" value="email-alerts" />
@@ -169,7 +171,7 @@ export function ProductModule({id,data,search,timezone}: {id:string;data:Data;se
           id:action.id,cells:[action.action+" · "+dateTime.format(action.createdAt),people.get(action.actorId) ?? "—",action.notes,
             action.documentId ? documents.get(action.documentId) : "—"],
         }))} />
-      {!selected.closedAt && <form action={save} className="module-form">
+      {canWrite && !selected.closedAt && <form action={save} className="module-form">
         <input type="hidden" name="action" value="disposition" /><input type="hidden" name="id" value={selected.id} />
         <Field name="kind" label={copy.lastAction}><select name="kind" required defaultValue="">
           <option value="" disabled>—</option>{dispositions.map(kind => <option key={kind}>{kind}</option>)}
@@ -181,8 +183,8 @@ export function ProductModule({id,data,search,timezone}: {id:string;data:Data;se
       </form>}
     </section>}
     {selected && <MonitoringFiles path={path} organizationId={id} parentId={selected.id} kind="batch"
-      files={data.files.filter(file => file.batchId === selected.id)} canUpload={!selected.closedAt} />}
-    {products.size > 0 && !selected?.closedAt && <EditPanel title={selected ? copy.editBatch : copy.newBatch} action="batch" save={save} editing={selected?.id} back={path} button={copy.newBatch}>
+      files={data.files.filter(file => file.batchId === selected.id)} canUpload={canWrite && !selected.closedAt} canWrite={canWrite} />}
+    {canWrite && products.size > 0 && !selected?.closedAt && <EditPanel title={selected ? copy.editBatch : copy.newBatch} action="batch" save={save} editing={selected?.id} back={path} button={copy.newBatch}>
       <Field name="productId" label={copy.product}><select name="productId" required defaultValue={selected?.productId ?? ""}>
         <option value="" disabled>—</option>{data.products.map(product => <option key={product.id} value={product.id}>{product.name} · {product.category}</option>)}
       </select></Field>
@@ -191,7 +193,7 @@ export function ProductModule({id,data,search,timezone}: {id:string;data:Data;se
       <Field name="manufacturedOn" label={copy.manufactured} type="date" optional value={selected?.manufacturedOn ?? ""} />
       <Field name="expiryDate" label={copy.date} type="date" value={selected?.expiryDate} />
       <Field name="responsibleId" label={copy.responsible}><select name="responsibleId" defaultValue={selected?.responsibleId ?? ""}>
-        <option value="">{copy.unassigned}</option>{Array.from(people,([key,name]) => <option key={key} value={key}>{name}</option>)}
+        <option value="">{copy.unassigned}</option>{data.people.filter(person => canBeAlertResponsible(person.role) && person.emailVerified).map(person => <option key={person.id} value={person.id}>{person.name ?? person.email}</option>)}
       </select></Field>
       <DocumentSelect label={copy.linkedDocument} documents={data.documents} value={selected?.documentId} />
       <Field name="alertDays" label={copy.alerts} optional value={selected?.alertDays?.join(", ") ?? ""} />
@@ -199,7 +201,7 @@ export function ProductModule({id,data,search,timezone}: {id:string;data:Data;se
         defaultValue={selected?.customFields ?? ""} rows={3} /></Field>
       <small>{copy.reference} {copy.alertPriority}</small>
     </EditPanel>}
-    <EditPanel id="produto" title={editingProduct ? copy.editProduct : copy.newProduct} action="product" save={save} editing={editingProduct?.id} back={path} button={copy.newProduct}>
+    {canWrite && <EditPanel id="produto" title={editingProduct ? copy.editProduct : copy.newProduct} action="product" save={save} editing={editingProduct?.id} back={path} button={copy.newProduct}>
       <Field name="category" label={copy.productFields.category}>
         <input id="category" name="category" required list="product-categories" maxLength={160} defaultValue={editingProduct?.category} />
         <datalist id="product-categories">{data.categories.map(category => <option key={category.name} value={category.name} />)}</datalist>
@@ -209,12 +211,11 @@ export function ProductModule({id,data,search,timezone}: {id:string;data:Data;se
       <Field name="alertDays" label={copy.alerts} optional value={editingProduct?.alertDays?.join(", ") ?? ""} />
       <Field name="customFields" label={copy.customFields}><textarea name="customFields" maxLength={1000}
         defaultValue={editingProduct?.customFields ?? ""} rows={3} /></Field>
-    </EditPanel>
+    </EditPanel>}
     {editingProduct && !selected && <MonitoringFiles path={path} organizationId={id} parentId={editingProduct.id} kind="product"
-      files={data.files.filter(file => file.productId === editingProduct.id)} canUpload />}
+      files={data.files.filter(file => file.productId === editingProduct.id)} canUpload={canWrite} canWrite={canWrite} />}
     {search.resultado === "arquivo-invalido" && <p role="alert">{copy.fileError}</p>}
-    <Gs1Review />
-    {products.size > 0 && <section className="card panel" id="importacao">
+    {canWrite && products.size > 0 && <section className="card panel" id="importacao">
       <h2>{copy.batchImport}</h2><p>{copy.batchImportHelp}</p>
       <p><code>{batchImportHeader}</code></p>
       {search.resultado === "importacao-invalida" && <p role="alert">{copy.importError}</p>}
@@ -234,7 +235,7 @@ export function ProductModule({id,data,search,timezone}: {id:string;data:Data;se
       <p>{copy.standardAlert} · {defaultAlertDays.join(", ")}</p>
       <DataTable headers={[copy.productFields.category, copy.alerts]} empty={copy.noProducts}
         rows={data.categories.map(category => ({id:category.name,cells:[category.name,category.alertDays?.join(", ") ?? copy.standardAlert]}))} />
-      <form action={save} className="module-form">
+      {canSettings && <form action={save} className="module-form">
         <input type="hidden" name="action" value="category" />
         <Field name="category-name" label={copy.productFields.category}>
           <input id="category-name" name="name" required maxLength={160} list="product-categories" />
@@ -243,20 +244,20 @@ export function ProductModule({id,data,search,timezone}: {id:string;data:Data;se
           <input id="category-alerts" name="alertDays" maxLength={100} />
         </Field>
         <button className="button">{copy.saveCategory}</button>
-      </form>
+      </form>}
     </section>
   </>;
 }
 
-function MonitoringFiles({path, organizationId, parentId, kind, files, canUpload}: {
-  path:string; organizationId:string; parentId:string; kind:"product" | "batch"; files:Data["files"]; canUpload:boolean;
+function MonitoringFiles({path, organizationId, parentId, kind, files, canUpload, canWrite}: {
+  path:string; organizationId:string; parentId:string; kind:"product" | "batch"; files:Data["files"]; canUpload:boolean; canWrite:boolean;
 }) {
   const title = kind === "product" ? copy.productPhoto : copy.batchFiles;
   return <section className="card panel" id="arquivos">
     <h3>{title}</h3>
     {!!files.length && <ul>{files.map(file => <li key={file.id}>
       <a href={path + "/arquivos/" + file.id}>{file.name}</a>
-      {process.env.PRODUCT_LABEL_OCR_ENABLED === "true" && !!process.env.OPENAI_API_KEY && file.mediaType.startsWith("image/")
+      {canWrite && process.env.PRODUCT_LABEL_OCR_ENABLED === "true" && !!process.env.OPENAI_API_KEY && file.mediaType.startsWith("image/")
         && <LabelReview endpoint={path + "/arquivos/" + file.id + "/leitura"} />}
     </li>)}</ul>}
     {canUpload && <form action={uploadFile.bind(null,organizationId,kind,parentId)} className="module-form">

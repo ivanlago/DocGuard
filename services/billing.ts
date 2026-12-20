@@ -1,6 +1,6 @@
-import { and, count, eq, isNull } from "drizzle-orm";
+import { and, count, eq, gt, isNull } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { billingEvents, documents, memberships, organizations, subscriptions } from "../db/schema";
+import { billingEvents, documents, invitations, memberships, organizations, subscriptions } from "../db/schema";
 import { billingAccess, planLimits, trialEndFrom, type SubscriptionSnapshot, type SubscriptionStatus } from "../domain/billing";
 import { findCommercialPlan, type BillingCurrency, type CommercialPlanId } from "../domain/commercial-plans";
 
@@ -26,19 +26,26 @@ export async function readSubscription<T extends PgQueryResultHKT>(db: PgDatabas
   return row ?? null;
 }
 
-export async function readBillingUsage<T extends PgQueryResultHKT>(db: PgDatabase<T>, organizationId: string) {
+export async function readBillingUsage<T extends PgQueryResultHKT>(
+  db: PgDatabase<T>, organizationId: string, now = new Date(),
+) {
   const [docs] = await db.select({ value: count() }).from(documents)
     .where(and(eq(documents.organizationId, organizationId), isNull(documents.archivedAt)));
   const [members] = await db.select({ value: count() }).from(memberships)
     .where(eq(memberships.organizationId, organizationId));
-  return { documents: docs.value, members: members.value };
+  // Convite pendente (ainda não expirado) ocupa um lugar no limite de
+  // membros; ao aceitar, vira membro sem contagem dupla.
+  const [pending] = await db.select({ value: count() }).from(invitations)
+    .where(and(eq(invitations.organizationId, organizationId),
+      eq(invitations.status, "pending"), gt(invitations.expiresAt, now)));
+  return { documents: docs.value, members: members.value, pendingInvitations: pending.value };
 }
 
 export async function readBillingOverview<T extends PgQueryResultHKT>(
   db: PgDatabase<T>, organizationId: string, now = new Date(),
 ) {
   const subscription = await readSubscription(db, organizationId);
-  const usage = await readBillingUsage(db, organizationId);
+  const usage = await readBillingUsage(db, organizationId, now);
   return {
     subscription,
     usage,
@@ -68,22 +75,29 @@ export async function assertCanCreateDocument<T extends PgQueryResultHKT>(
   if (usage.documents >= limits.documents) throw new BillingLimitError("documents");
 }
 
+// O limite de membros conta membros atuais + convites pendentes não
+// expirados, para o convite não estourar o plano no aceite.
 export async function assertCanAddMember<T extends PgQueryResultHKT>(
   db: PgDatabase<T>, organizationId: string, now = new Date(),
 ) {
   const subscription = await assertBillingWritable(db, organizationId, now);
   const limits = planLimits(snapshotOf(subscription), now);
   if (!limits) return;
-  const usage = await readBillingUsage(db, organizationId);
-  if (usage.members >= limits.members) throw new BillingLimitError("members");
+  const usage = await readBillingUsage(db, organizationId, now);
+  if (usage.members + usage.pendingInvitations >= limits.members) {
+    throw new BillingLimitError("members");
+  }
 }
 
-// Convites são a Fase 3; esta é a porta única de entrada de membro com limite.
+// Porta única de entrada direta de membro com limite. A trava na linha da
+// organização serializa entradas e convites concorrentes na mesma empresa.
 export async function addOrganizationMember<T extends PgQueryResultHKT>(
   db: PgDatabase<T>, organizationId: string, userId: string,
   role: typeof memberships.$inferInsert.role, now = new Date(),
 ) {
   return db.transaction(async (tx) => {
+    await tx.select({ id: organizations.id }).from(organizations)
+      .where(eq(organizations.id, organizationId)).for("update");
     await assertCanAddMember(tx, organizationId, now);
     const [row] = await tx.insert(memberships).values({ organizationId, userId, role })
       .onConflictDoNothing().returning();

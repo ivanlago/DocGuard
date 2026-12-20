@@ -7,6 +7,7 @@ import { requireSession } from "../session";
 import { Shell } from "./shell";
 import { monitoringEnabled, readProductMonitoring } from "../../../services/product-monitoring";
 import { productCopy } from "../../../domain/product-monitoring-copy";
+import { can } from "../../../domain/permissions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Visão geral", robots: { index: false, follow: false } };
@@ -30,7 +31,7 @@ export default async function OrganizationDashboard({ params }: { params: Promis
     { label: "Pendentes", value: active.filter(({ status }) => status === "review" || status === "incomplete").length, link: "documentos?status=pending" },
   ];
 
-  return <Shell organization={organization} managed={!!metrics} productsEnabled={!!productBatches}>
+  return <Shell organization={organization} role={organization.role} productsEnabled={!!productBatches}>
     {metrics ? <>
       <div className="metrics dashboard-metrics">{metrics.map(({ label, value, link }) =>
         <Link key={label} className="card metric" href={base + "/" + link}><span>{label}</span><strong>{value}</strong></Link>
@@ -49,8 +50,9 @@ export default async function OrganizationDashboard({ params }: { params: Promis
           <ul className="deadline-list">{active.filter(({ status }) => status === "today" || status === "upcoming").slice(0, 5).map(({ id, title, expiry }) =>
             <li key={id}><b>{title}</b><time dateTime={expiry!}>{expiry?.split("-").reverse().join("/")}</time></li>)}</ul> :
           <p className="muted">Nenhum vencimento próximo no período configurado.</p>}
-        <Link className="button" href={base + "/documentos#novo-documento"}>Novo documento</Link>
+        {can(organization.role, "write-content") &&
+          <Link className="button" href={base + "/documentos#novo-documento"}>Novo documento</Link>}
       </section>
-    </> : <p className="card panel">Seu perfil ainda não tem acesso às ferramentas de gestão desta empresa.</p>}
+    </> : <p className="card panel">Seu perfil ainda não tem acesso às ferramentas desta empresa.</p>}
   </Shell>;
 }

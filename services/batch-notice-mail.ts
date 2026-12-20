@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { getDatabase } from "../db/client";
 import { batchNotices, memberships, monitoredBatches, productMonitoring, users } from "../db/schema";
+import { alertResponsibleRoles } from "../domain/permissions";
 
 export async function sendBatchNoticeMail(db:ReturnType<typeof getDatabase>, now = new Date()) {
   const key = process.env.RESEND_API_KEY;
@@ -25,12 +26,14 @@ export async function sendBatchNoticeMail(db:ReturnType<typeof getDatabase>, now
       await finish("failed");
       continue;
     }
-    const managers = await db.select({id:users.id,email:users.email,role:memberships.role}).from(memberships)
+    // Responsável pode ser editor; lote vencido sem providência escala para
+    // owner/admin.
+    const recipients = await db.select({id:users.id,email:users.email,role:memberships.role}).from(memberships)
       .innerJoin(users,eq(users.id,memberships.userId)).where(and(eq(memberships.organizationId,notice.organizationId),
-        isNotNull(users.emailVerified),inArray(memberships.role,["owner","admin"])))
+        isNotNull(users.emailVerified),inArray(memberships.role,alertResponsibleRoles)))
       .orderBy(asc(users.id));
-    const recipient = (notice.threshold >= 0 ? managers.find(member => member.id === batch.responsibleId) : undefined)
-      ?? managers.find(member => member.role === "owner") ?? managers.find(member => member.role === "admin");
+    const recipient = (notice.threshold >= 0 ? recipients.find(member => member.id === batch.responsibleId) : undefined)
+      ?? recipients.find(member => member.role === "owner") ?? recipients.find(member => member.role === "admin");
     if (!recipient) {
       await finish("skipped");
       continue;

@@ -12,17 +12,17 @@ import { emailCodeEnabled } from "../../services/email-access";
 
 const emailSchema = z.email().max(254);
 
-async function continueWithProvider(provider: SocialProvider, planId?: string) {
+async function continueWithProvider(provider: SocialProvider, planId: string | undefined, returnTo: string | undefined) {
   "use server";
   if (!authAvailable() || !isSocialProvider(provider) || !socialCredentials(provider)) redirect("/login");
-  await signIn(provider, { redirectTo: registrationPath("/workspace", planId) });
+  await signIn(provider, { redirectTo: returnTo ?? registrationPath("/workspace", planId) });
 }
 
-async function requestAccess(mode: "login" | "cadastro", planId: string | undefined, formData: FormData) {
+async function requestAccess(mode: "login" | "cadastro", planId: string | undefined, returnTo: string | undefined, formData: FormData) {
   "use server";
-  const onError = (error: string) => mode === "cadastro"
+  const onError = (error: string) => (mode === "cadastro"
     ? registrationPath("/cadastro", planId, { error })
-    : "/login?error=" + error;
+    : "/login?error=" + error) + (returnTo ? "&retorno=" + returnTo : "");
   if (!authAvailable()) redirect(onError("unavailable"));
   const raw = formData.get("email");
   const email = emailSchema.safeParse(typeof raw === "string" ? raw.trim().toLowerCase() : raw);
@@ -30,7 +30,7 @@ async function requestAccess(mode: "login" | "cadastro", planId: string | undefi
   try {
     await signIn(mode === "cadastro" ? "resend-cadastro" : "resend", {
       email: email.data,
-      redirectTo: mode === "cadastro" ? registrationPath("/workspace", planId) : "/workspace",
+      redirectTo: returnTo ?? (mode === "cadastro" ? registrationPath("/workspace", planId) : "/workspace"),
     });
   } catch (error) {
     if (error instanceof AuthError) redirect(onError("send"));
@@ -38,15 +38,16 @@ async function requestAccess(mode: "login" | "cadastro", planId: string | undefi
   }
 }
 
-export function AccessForm({ mode, planId, error }: {
-  mode: "login" | "cadastro"; planId?: string; error?: string;
+export function AccessForm({ mode, planId, error, returnTo }: {
+  mode: "login" | "cadastro"; planId?: string; error?: string; returnTo?: string;
 }) {
   const signup = mode === "cadastro";
   const plan = findCommercialPlan(planId);
   const providers = enabledSocialProviders().filter(provider => !signup || provider === "google");
   const codes = emailCodeEnabled();
   const accountNotLinked = error === "OAuthAccountNotLinked";
-  const codePath = signup ? "/codigo?finalidade=cadastro" + (plan ? "&plano=" + plan.id : "") : "/codigo";
+  const codePath = (signup ? "/codigo?finalidade=cadastro" + (plan ? "&plano=" + plan.id : "") : "/codigo")
+    + (returnTo ? (signup ? "&" : "?") + "retorno=" + returnTo : "");
   return <main className="wrap section"><div className="card access">
     <Link href={signup && plan ? "/precos" : "/"}>← {signup && plan ? "Ver planos" : "Página inicial"}</Link>
     <h1>{signup ? "Crie sua conta no Expirion" : "Entrar no Expirion"}</h1>
@@ -60,12 +61,12 @@ export function AccessForm({ mode, planId, error }: {
           {signup ? "Criar conta com código por e-mail" : "Entrar com código por e-mail"}
         </Link>}
       </div>}
-      {providers.map(provider => <form key={provider} className="workspace-actions" action={continueWithProvider.bind(null, provider, plan?.id)}>
+      {providers.map(provider => <form key={provider} className="workspace-actions" action={continueWithProvider.bind(null, provider, plan?.id, returnTo)}>
         <button className="button" type="submit">{"Continuar com " + socialProviders[provider].label}</button>
       </form>)}
       {!signup && passkeyOrigin() && <section className="mfa-step">
         <p>Já cadastrou uma passkey? Use a digital, o rosto ou o PIN do seu dispositivo.</p>
-        <PasskeyButton />
+        <PasskeyButton returnTo={returnTo} />
       </section>}
       {!signup && !codes && <p>{mfaRequired()
         ? "Para entrar por e-mail, abra o link de acesso e digite o código do aplicativo autenticador. O link vale por 15 minutos."
@@ -75,15 +76,15 @@ export function AccessForm({ mode, planId, error }: {
         : "Não foi possível concluir o acesso. Tente novamente ou escolha o acesso por e-mail."}</p>}
       {codes ? <div className="workspace-actions">
         {!accountNotLinked && <Link className="quiet-button" href={codePath}>Receber código por e-mail</Link>}
-        {!signup && <Link className="quiet-button" href="/codigo?metodo=senha">Entrar com e-mail e senha</Link>}
-      </div> : <form action={requestAccess.bind(null, mode, plan?.id)} className="access-form">
+        {!signup && <Link className="quiet-button" href={"/codigo?metodo=senha" + (returnTo ? "&retorno=" + returnTo : "")}>Entrar com e-mail e senha</Link>}
+      </div> : <form action={requestAccess.bind(null, mode, plan?.id, returnTo)} className="access-form">
         <label htmlFor="email">E-mail</label>
         <input id="email" name="email" type="email" autoComplete="email" required maxLength={254} />
         <button className="button" type="submit">{signup ? "Enviar link de cadastro" : "Enviar link de acesso"}</button>
       </form>}
     </> : <><p>O acesso por e-mail ainda não está configurado neste ambiente.</p><Link className="button" href="/demo">Abrir demonstração</Link></>}
     <p className="access-switch">{signup ? "Já tem conta? " : "Ainda não tem conta? "}
-      <Link href={signup ? "/login" : "/cadastro"}>{signup ? "Entrar" : "Criar conta"}</Link>
+      <Link href={(signup ? "/login" : "/cadastro") + (returnTo ? "?retorno=" + returnTo : "")}>{signup ? "Entrar" : "Criar conta"}</Link>
     </p>
   </div></main>;
 }

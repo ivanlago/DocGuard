@@ -4,6 +4,7 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { memberships, organizations, subscriptions, users } from "../db/schema";
 import type { BillingCurrency, CommercialPlanId } from "../domain/commercial-plans";
 import { hasProviderSubscription } from "../domain/billing";
+import { rolesWith } from "../domain/permissions";
 import { readSubscription, snapshotOf, stripePriceId } from "./billing";
 
 export class BillingConfigError extends Error {}
@@ -23,7 +24,9 @@ export function getStripe(env: Record<string, string | undefined> = process.env)
 
 export type StripeBillingClient = Pick<Stripe, "customers" | "checkout" | "billingPortal">;
 
-async function managedOrganization<T extends PgQueryResultHKT>(
+// Cobrança é só do owner (Fase 3): admin gerencia a empresa, mas não abre
+// Checkout nem Billing Portal.
+async function billingOrganization<T extends PgQueryResultHKT>(
   db: PgDatabase<T>, actorId: string, organizationId: string,
 ) {
   const [row] = await db.select({ organization: organizations, email: users.email, name: users.name })
@@ -31,7 +34,7 @@ async function managedOrganization<T extends PgQueryResultHKT>(
     .innerJoin(organizations, eq(memberships.organizationId, organizations.id))
     .innerJoin(users, eq(users.id, memberships.userId))
     .where(and(eq(memberships.organizationId, organizationId), eq(memberships.userId, actorId),
-      inArray(memberships.role, ["owner", "admin"])))
+      inArray(memberships.role, rolesWith("billing"))))
     .limit(1);
   return row ?? null;
 }
@@ -69,7 +72,7 @@ export async function createCheckoutSession<T extends PgQueryResultHKT>(
   db: PgDatabase<T>, actorId: string, organizationId: string, planId: CommercialPlanId,
   stripe: StripeBillingClient = getStripe(), env: Record<string, string | undefined> = process.env, now = new Date(),
 ): Promise<CheckoutResult | null> {
-  const scope = await managedOrganization(db, actorId, organizationId);
+  const scope = await billingOrganization(db, actorId, organizationId);
   if (!scope) return null;
   const existing = await readSubscription(db, organizationId);
   const origin = appOrigin(env);
@@ -135,7 +138,7 @@ export async function createPortalSession<T extends PgQueryResultHKT>(
   db: PgDatabase<T>, actorId: string, organizationId: string,
   stripe: StripeBillingClient = getStripe(), env: Record<string, string | undefined> = process.env,
 ) {
-  const scope = await managedOrganization(db, actorId, organizationId);
+  const scope = await billingOrganization(db, actorId, organizationId);
   if (!scope) return null;
   const existing = await readSubscription(db, organizationId);
   if (!existing?.providerCustomerId) return null;

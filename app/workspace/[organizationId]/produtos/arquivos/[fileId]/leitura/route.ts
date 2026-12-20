@@ -5,7 +5,7 @@ import { auditEvents, labelReadings, monitoringFiles } from "../../../../../../.
 import { labelReading } from "../../../../../../../domain/label-reading";
 import { extractLabel } from "../../../../../../../services/label-reading";
 import { monitoringEnabled } from "../../../../../../../services/product-monitoring";
-import { withManagedWorkspace } from "../../../../../../../services/workspace";
+import { withWorkspace } from "../../../../../../../services/workspace";
 import { readEmailSession, verifiedWorkspaceSession } from "../../../../../session";
 
 export async function POST(request:Request,{params}:{params:Promise<{organizationId:string;fileId:string}>}) {
@@ -19,7 +19,7 @@ export async function POST(request:Request,{params}:{params:Promise<{organizatio
   const {organizationId,fileId} = await params;
   if (!z.uuid().safeParse(fileId).success) return new Response(null,{status:404});
   const db = getDatabase();
-  const file = await withManagedWorkspace(db,session.user.id,organizationId,async tx => {
+  const file = await withWorkspace(db,session.user.id,organizationId,"write-content",async tx => {
     if (!await monitoringEnabled(tx,organizationId)) return undefined;
     const [row] = await tx.select().from(monitoringFiles).where(and(
       eq(monitoringFiles.id,fileId),eq(monitoringFiles.organizationId,organizationId),
@@ -39,7 +39,7 @@ export async function POST(request:Request,{params}:{params:Promise<{organizatio
   } catch {
     return new Response(null,{status:502});
   }
-  const saved = await withManagedWorkspace(db,session.user.id,organizationId,async tx => {
+  const saved = await withWorkspace(db,session.user.id,organizationId,"write-content",async tx => {
     if (!await monitoringEnabled(tx,organizationId)) return false;
     const [inserted] = await tx.insert(labelReadings).values({fileId:file.id,sourceVersion:file.createdAt,reading})
       .onConflictDoNothing().returning({id:labelReadings.fileId});

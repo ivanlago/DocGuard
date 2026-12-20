@@ -113,6 +113,13 @@
       "when": 1797708859717,
       "tag": "0015_billing_subscriptions",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797728327757,
+      "tag": "0016_invitations",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,8 @@
-import { and, eq, exists, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { documents, memberships, organizations, users } from "../db/schema";
+import { can } from "../domain/permissions";
 import { startTrial } from "./billing";
 
 function validTimezone(value: string): boolean {
@@ -66,17 +67,10 @@ export async function getOrganizationOverview<T extends PgQueryResultHKT>(
   }).from(memberships)
     .innerJoin(organizations, eq(organizations.id, memberships.organizationId))
     .where(and(eq(memberships.userId, authenticatedUserId), eq(organizations.id, organizationId)));
-  if (!organization || organization.role === "external") return undefined;
+  // Papéis sem leitura (manager/external, sem uso) não abrem o painel.
+  if (!organization || !can(organization.role, "read")) return undefined;
 
-  const canReadInventory = organization.role === "owner" || organization.role === "admin";
-  const activeDocuments = canReadInventory ? await db.$count(documents,
-    and(eq(documents.organizationId, organization.id), isNull(documents.archivedAt), exists(db.select({
-      id: memberships.id,
-    }).from(memberships).where(and(
-      eq(memberships.userId, authenticatedUserId),
-      eq(memberships.organizationId, documents.organizationId),
-      inArray(memberships.role, ["owner", "admin"]),
-    )))),
-  ) : null;
+  const activeDocuments = await db.$count(documents,
+    and(eq(documents.organizationId, organization.id), isNull(documents.archivedAt)));
   return { ...organization, activeDocuments };
 }

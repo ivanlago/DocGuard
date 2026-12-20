@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, date, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, date, foreignKey, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 const timestamps = () => ({
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -93,6 +93,31 @@ export const memberships = pgTable("memberships", {
 }, (table) => [
   unique("memberships_organization_user_key").on(table.organizationId, table.userId),
   index("memberships_user_idx").on(table.userId),
+]);
+
+export const invitationStatus = pgEnum("invitation_status", ["pending", "accepted", "revoked", "expired"]);
+
+// Convite de equipe (Fase 3): guarda só o hash do token, nunca o token puro.
+// Um convite pendente por organização + e-mail (índice único parcial);
+// convite pendente ocupa um lugar no limite de membros do plano.
+export const invitations = pgTable("invitations", {
+  id: uuid().primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+  email: text().notNull(),
+  role: memberRole().notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  status: invitationStatus().notNull().default("pending"),
+  invitedById: uuid("invited_by_id").notNull().references(() => users.id),
+  acceptedById: uuid("accepted_by_id").references(() => users.id),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  ...timestamps(),
+}, (table) => [
+  uniqueIndex("invitations_pending_organization_email_key")
+    .on(table.organizationId, table.email)
+    .where(sql`${table.status} = 'pending'`),
+  index("invitations_organization_status_idx").on(table.organizationId, table.status),
+  check("invitations_role_invitable", sql`${table.role} in ('admin', 'editor', 'viewer')`),
 ]);
 
 export const categories = pgTable("categories", {

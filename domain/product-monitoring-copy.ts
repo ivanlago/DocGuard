@@ -72,7 +72,7 @@ export const productCopy = {
   recordedAt: "Data do alerta",
   escalated: "Vencido e sem providência registrada",
   noticeEmail: "Alertas por e-mail",
-  noticeEmailHelp: "Os avisos são enviados ao responsável com acesso de gestão ou a um proprietário ou administrador da empresa.",
+  noticeEmailHelp: "Os avisos são enviados ao responsável (proprietário, administrador ou editor com e-mail verificado) ou, sem responsável, a um proprietário ou administrador da empresa.",
   enableEmail: "Ativar alertas por e-mail",
   disableEmail: "Desativar alertas por e-mail",
   delivery: "Envio por e-mail",

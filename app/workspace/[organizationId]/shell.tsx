@@ -6,6 +6,7 @@ import { passkeyOrigin } from "../../../services/passkey-config";
 import { enabledSocialProviders } from "../../../services/social-login";
 import { PackageCheck } from "lucide-react";
 import { productCopy } from "../../../domain/product-monitoring-copy";
+import { can, type MemberRole, type PermissionAction } from "../../../domain/permissions";
 
 export const sections = {
   documentos: { title: "Documentos", icon: Files },
@@ -21,8 +22,16 @@ export const sections = {
 };
 export type Section = keyof typeof sections;
 
-export function Shell({ organization, section, children, managed = true, productsEnabled = false }: {
-  organization: { id: string; name: string }; section?: Section; children: React.ReactNode; managed?: boolean; productsEnabled?: boolean;
+// Permissão mínima por seção, da matriz em domain/permissions.ts.
+export const sectionPermission: Record<Section, PermissionAction> = {
+  documentos: "read", vencimentos: "read", calendario: "read", entidades: "read",
+  solicitacoes: "read", contratos: "read", produtos: "read", relatorios: "read",
+  auditoria: "settings", configuracoes: "settings",
+};
+
+export function Shell({ organization, section, children, role = "owner", productsEnabled = false }: {
+  organization: { id: string; name: string }; section?: Section; children: React.ReactNode;
+  role?: MemberRole; productsEnabled?: boolean;
 }) {
   const base = "/workspace/" + organization.id;
   return <div className="workspace managed-workspace">
@@ -30,7 +39,9 @@ export function Shell({ organization, section, children, managed = true, product
       <Brand href={base} />
       <nav aria-label="Área da empresa">
         <Link href={base} aria-current={!section ? "page" : undefined}><LayoutDashboard size={19} /> Visão geral</Link>
-        {managed && Object.entries(sections).filter(([slug]) => slug !== "produtos" || productsEnabled).map(([slug, { title, icon: Icon }]) =>
+        {can(role, "read") && Object.entries(sections)
+          .filter(([slug]) => can(role, sectionPermission[slug as Section]))
+          .filter(([slug]) => slug !== "produtos" || productsEnabled).map(([slug, { title, icon: Icon }]) =>
           <Link key={slug} href={base + "/" + slug} aria-current={section === slug ? "page" : undefined}><Icon size={19} /> {title}</Link>)}
       </nav>
       <div className="sidebar-company"><b>{organization.name}</b><small>Área da empresa</small></div>
