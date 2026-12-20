@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { landingCopy } from "./public/landing-copy";
 
 export const metadata: Metadata = {
-  title: { default: "Expirion | Gestão de validades e prazos", template: "%s | Expirion" },
-  description: "Acompanhe a validade de documentos, contratos, certificações, produtos e lotes.",
+  title: { default: landingCopy.meta.title, template: "%s | Expirion" },
+  description: landingCopy.meta.description,
   icons: { icon: "/brand/expirion-icon.png", apple: "/brand/expirion-icon.png" },
 };
 
