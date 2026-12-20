@@ -2,12 +2,18 @@ import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { getDatabase } from "../db/client";
 import { batchNotices, memberships, monitoredBatches, productMonitoring, users } from "../db/schema";
 import { alertResponsibleRoles } from "../domain/permissions";
+import { logger } from "./logger";
 
 export async function sendBatchNoticeMail(db:ReturnType<typeof getDatabase>, now = new Date()) {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
   const appUrl = process.env.AUTH_URL;
-  if (!key || !from || !appUrl || process.env.PRODUCT_ALERT_EMAIL_ENABLED !== "true") return 0;
+  if (!key || !from || !appUrl || process.env.PRODUCT_ALERT_EMAIL_ENABLED !== "true") {
+    logger.warn("email.batch_notices_disabled", {
+      reason: process.env.PRODUCT_ALERT_EMAIL_ENABLED !== "true" ? "flag_off" : "not_configured",
+    });
+    return 0;
+  }
   const pending = await db.select({notice:batchNotices,batch:monitoredBatches,enabled:productMonitoring.enabled,emailAlerts:productMonitoring.emailAlerts})
     .from(batchNotices).innerJoin(monitoredBatches,and(eq(monitoredBatches.id,batchNotices.batchId),
       eq(monitoredBatches.organizationId,batchNotices.organizationId)))
@@ -48,8 +54,18 @@ export async function sendBatchNoticeMail(db:ReturnType<typeof getDatabase>, now
     if (response?.ok) {
       await finish("sent");
       sent++;
+      logger.info("email.batch_notice_sent", { organizationId: notice.organizationId, noticeId: notice.id });
     } else if (response && response.status < 500 && ![409,429].includes(response.status)) {
       await finish("failed");
+      await logger.error("email.batch_notice_failed", {
+        organizationId: notice.organizationId, noticeId: notice.id,
+        providerStatus: response.status, retryable: false,
+      });
+    } else {
+      logger.warn("email.batch_notice_deferred", {
+        organizationId: notice.organizationId, noticeId: notice.id,
+        providerStatus: response?.status ?? null, retryable: true,
+      });
     }
   }
   return sent;

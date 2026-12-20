@@ -35,6 +35,13 @@ export default function Pricing() {
         <a className="quiet-button" href="https://isl.digital/">Falar com a ISL Digital</a>
       </section>
     </main>
-    <footer className="wrap footer">Expirion · ISL Digital</footer>
+    <footer className="wrap footer">
+      <span>Expirion · ISL Digital</span>
+      <nav aria-label="Termos, privacidade e dados">
+        <Link href="/termos">Termos de Uso</Link>
+        <Link href="/privacidade">Política de Privacidade</Link>
+        <Link href="/exclusao-de-dados">Exclusão de dados</Link>
+      </nav>
+    </footer>
   </>;
 }

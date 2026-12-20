@@ -6,6 +6,7 @@ import type { BillingCurrency, CommercialPlanId } from "../domain/commercial-pla
 import { hasProviderSubscription } from "../domain/billing";
 import { rolesWith } from "../domain/permissions";
 import { readSubscription, snapshotOf, stripePriceId } from "./billing";
+import { logger } from "./logger";
 
 export class BillingConfigError extends Error {}
 
@@ -80,6 +81,7 @@ export async function createCheckoutSession<T extends PgQueryResultHKT>(
   if (hasProviderSubscription(
     existing ? { ...snapshotOf(existing)!, providerSubscriptionId: existing.providerSubscriptionId } : null, now,
   )) {
+    logger.info("billing.checkout_diverted", { organizationId, planId, reason: "already_subscribed" });
     if (existing?.providerCustomerId) {
       const portal = await stripe.billingPortal.sessions.create({
         customer: existing.providerCustomerId,
@@ -131,7 +133,13 @@ export async function createCheckoutSession<T extends PgQueryResultHKT>(
     success_url: settings + "?assinatura=sucesso#assinatura",
     cancel_url: settings + "?assinatura=cancelado#assinatura",
   }, { idempotencyKey: checkoutIdempotencyKey(organizationId, planId, currency, now) });
-  return session.url ? { kind: "checkout", url: session.url } : null;
+  if (!session.url) {
+    await logger.error("billing.checkout_failed", { organizationId, planId, currency, reason: "session_without_url" });
+    return null;
+  }
+  // Nunca logar a URL da sessão: ela é um link de acesso à cobrança.
+  logger.info("billing.checkout_created", { organizationId, planId, currency });
+  return { kind: "checkout", url: session.url };
 }
 
 export async function createPortalSession<T extends PgQueryResultHKT>(
@@ -146,5 +154,6 @@ export async function createPortalSession<T extends PgQueryResultHKT>(
     customer: existing.providerCustomerId,
     return_url: appOrigin(env) + "/workspace/" + organizationId + "/configuracoes#assinatura",
   });
+  logger.info("billing.portal_created", { organizationId });
   return session.url;
 }

@@ -4,6 +4,7 @@ import { and, eq, gt, isNotNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { emailAccessCodes, sessions, userPasswords, users } from "../db/schema";
 import { reserveLoginEmail, reservePasswordAttempt } from "./auth-email-limit";
+import { logger } from "./logger";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 export type EmailAccessPurpose = typeof emailAccessCodes.$inferInsert.purpose;
@@ -39,8 +40,11 @@ export async function issueEmailCode<T extends PgQueryResultHKT>(
   });
   try {
     await send(email,code);
+    // Sem o e-mail no log: finalidade basta para diagnosticar o canal.
+    logger.info("email.access_code_sent", { purpose });
   } catch (error) {
     await db.delete(emailAccessCodes).where(eq(emailAccessCodes.id,id));
+    await logger.error("email.access_code_failed", { purpose, error });
     throw error;
   }
   return id;
