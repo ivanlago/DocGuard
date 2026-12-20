@@ -6,6 +6,7 @@ import { getDatabase } from "../../db/client";
 import { findCommercialPlan, registrationPath } from "../../domain/commercial-plans";
 import { defaultWorkspaceCountry, defaultWorkspaceTimezone, workspaceCountries, workspaceTimezoneGroups } from "../../domain/workspace-location";
 import { createOrganization, listOrganizations } from "../../services/organizations";
+import { can } from "../../domain/permissions";
 import { passkeyOrigin } from "../../services/passkey-config";
 import { logout, requireSession } from "./session";
 import { enabledSocialProviders } from "../../services/social-login";
@@ -30,7 +31,7 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
   const plan = findCommercialPlan(plano);
   const user = (await requireSession(plan?.id)).user;
   const allOrganizations = await listOrganizations(getDatabase(), user.id);
-  const organizations = allOrganizations.filter(({ role }) => role !== "external");
+  const organizations = allOrganizations.filter(({ role }) => can(role, "read"));
   if (organizations.length === 1 && empresas !== "1" && nova !== "1") {
     redirect("/workspace/" + organizations[0].id);
   }

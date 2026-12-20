@@ -16,7 +16,7 @@ async function post(action: string, response?: object) {
   return result;
 }
 
-export function PasskeyButton({ registration = false }: { registration?: boolean }) {
+export function PasskeyButton({ registration = false, returnTo }: { registration?: boolean; returnTo?: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -36,7 +36,7 @@ export function PasskeyButton({ registration = false }: { registration?: boolean
       } else {
         const optionsJSON: PublicKeyCredentialRequestOptionsJSON = await (await post("authentication-options")).json();
         await post("authenticate", await startAuthentication({ optionsJSON }));
-        router.replace("/workspace");
+        router.replace(returnTo ?? "/workspace");
       }
       router.refresh();
       setPending(false);

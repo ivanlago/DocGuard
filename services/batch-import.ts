@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { getDatabase } from "../db/client";
 import { monitoredProducts } from "../db/schema";
 import { monitoringEnabled, mutateProductMonitoring } from "./product-monitoring";
-import { withManagedWorkspace, WorkspaceInputError } from "./workspace";
+import { withWorkspace, WorkspaceInputError } from "./workspace";
 
 export const batchImportHeader = "codigo_produto;lote;validade;fabricacao;unidade";
 
@@ -22,7 +22,7 @@ export function parseBatchCsv(text:string) {
 export async function importBatchCsv(userId:string,organizationId:string,file:FormDataEntryValue | null) {
   if (!(file instanceof File) || file.size > 64 * 1024) throw new WorkspaceInputError();
   const rows = parseBatchCsv(await file.text());
-  return withManagedWorkspace(getDatabase(),userId,organizationId,async tx => {
+  return withWorkspace(getDatabase(),userId,organizationId,"write-content",async tx => {
     if (!await monitoringEnabled(tx,organizationId)) return undefined;
     const products = await tx.select({id:monitoredProducts.id,code:monitoredProducts.internalCode}).from(monitoredProducts)
       .where(eq(monitoredProducts.organizationId,organizationId));

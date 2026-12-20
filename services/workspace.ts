@@ -4,6 +4,7 @@ import { z } from "zod";
 import { auditEvents, categories, contracts, documentNotices, documentRequests, documents, entities, memberships, organizations, users } from "../db/schema";
 import { defaultDocumentAlertDays, documentAlertDayOptions } from "./document-notices";
 import { documentStatus, localDate } from "../domain/document-status";
+import { alertResponsibleRoles, rolesWith, type MemberRole, type PermissionAction } from "../domain/permissions";
 import { assertBillingWritable, assertCanCreateDocument } from "./billing";
 
 export const entityKinds = ["Empresa", "Filial", "Colaborador", "Fornecedor", "Veículo", "Equipamento", "Imóvel"] as const;
@@ -32,19 +33,31 @@ const mutation = z.discriminatedUnion("action", [
 
 export class WorkspaceInputError extends Error {}
 
-export async function withManagedWorkspace<T extends PgQueryResultHKT, R>(
-  db: PgDatabase<T>, actorId: string, organizationId: string,
-  work: (tx: PgDatabase<T>, organization: typeof organizations.$inferSelect) => Promise<R>,
+// Escopo autorizado pela matriz de permissões (domain/permissions.ts):
+// retorna undefined para quem não é membro ou não tem a permissão pedida,
+// sem distinguir os dois casos para fora.
+export async function withWorkspace<T extends PgQueryResultHKT, R>(
+  db: PgDatabase<T>, actorId: string, organizationId: string, action: PermissionAction,
+  work: (tx: PgDatabase<T>, organization: typeof organizations.$inferSelect, role: MemberRole) => Promise<R>,
 ): Promise<R | undefined> {
   if (!z.uuid().safeParse(organizationId).success) return undefined;
   return db.transaction(async (tx) => {
-    const [scope] = await tx.select({ organization: organizations }).from(memberships)
+    const [scope] = await tx.select({ organization: organizations, role: memberships.role }).from(memberships)
       .innerJoin(organizations, eq(memberships.organizationId, organizations.id))
       .where(and(eq(memberships.organizationId, organizationId), eq(memberships.userId, actorId),
-        inArray(memberships.role, ["owner", "admin"])))
+        inArray(memberships.role, rolesWith(action))))
       .for("share", { of: memberships });
-    return scope && work(tx, scope.organization);
+    return scope && work(tx, scope.organization, scope.role);
   });
+}
+
+// Leitura do painel (qualquer papel ativo). Mantido para as rotas de leitura
+// e exportação; escrita e configurações pedem a permissão própria.
+export async function withManagedWorkspace<T extends PgQueryResultHKT, R>(
+  db: PgDatabase<T>, actorId: string, organizationId: string,
+  work: (tx: PgDatabase<T>, organization: typeof organizations.$inferSelect, role: MemberRole) => Promise<R>,
+): Promise<R | undefined> {
+  return withWorkspace(db, actorId, organizationId, "read", work);
 }
 
 export async function readInventory<T extends PgQueryResultHKT>(db: PgDatabase<T>, organization: typeof organizations.$inferSelect) {
@@ -67,11 +80,19 @@ export const documentLabels = {
   expired: "Vencido", today: "Vence hoje", upcoming: "A vencer", valid: "Válido",
 };
 
+// Categorias e preferências são configurações (owner/admin); o restante é
+// conteúdo (owner/admin/editor). Viewer não escreve nem pela API direta.
+const mutationPermission: Record<string, PermissionAction> = {
+  document: "write-content", archive: "write-content", entity: "write-content",
+  request: "write-content", complete: "write-content", contract: "write-content",
+  category: "settings", settings: "settings",
+};
+
 export async function mutateWorkspace<T extends PgQueryResultHKT>(
   db: PgDatabase<T>, actorId: string, organizationId: string, raw: unknown,
 ) {
-  return withManagedWorkspace(db, actorId, organizationId, async (tx) => {
-    const input = mutation.parse(raw);
+  const input = mutation.parse(raw);
+  return withWorkspace(db, actorId, organizationId, mutationPermission[input.action], async (tx) => {
     const { action } = input;
     const now = new Date();
     // Somente-leitura (trial vencido, inadimplência além da carência ou
@@ -88,7 +109,7 @@ export async function mutateWorkspace<T extends PgQueryResultHKT>(
           const [member] = await tx.select({ id: memberships.userId }).from(memberships)
             .innerJoin(users, eq(users.id, memberships.userId))
             .where(and(eq(memberships.organizationId, organizationId), eq(memberships.userId, responsibleId),
-              inArray(memberships.role, ["owner", "admin"]), isNotNull(users.emailVerified)));
+              inArray(memberships.role, alertResponsibleRoles), isNotNull(users.emailVerified)));
           if (!member) throw new WorkspaceInputError();
         }
         if (categoryId) {
@@ -188,10 +209,12 @@ export function readAudit<T extends PgQueryResultHKT>(db: PgDatabase<T>, organiz
 }
 
 
-export function readMembers<T extends PgQueryResultHKT>(db: PgDatabase<T>, organizationId: string) {
+// Quem pode ser responsável por alertas de documento: owner/admin/editor
+// com e-mail verificado.
+export function readResponsibleMembers<T extends PgQueryResultHKT>(db: PgDatabase<T>, organizationId: string) {
   return db.select({ id: users.id, name: users.name, email: users.email, role: memberships.role })
     .from(memberships).innerJoin(users, eq(users.id, memberships.userId))
-    .where(and(eq(memberships.organizationId, organizationId), inArray(memberships.role, ["owner", "admin"]),
+    .where(and(eq(memberships.organizationId, organizationId), inArray(memberships.role, alertResponsibleRoles),
       isNotNull(users.emailVerified)))
     .orderBy(asc(users.name), asc(users.email));
 }

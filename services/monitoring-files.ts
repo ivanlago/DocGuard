@@ -3,7 +3,7 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { auditEvents, monitoredBatches, monitoredProducts, monitoringFiles } from "../db/schema";
 import { monitoringEnabled } from "./product-monitoring";
-import { withManagedWorkspace, WorkspaceInputError } from "./workspace";
+import { withWorkspace, WorkspaceInputError } from "./workspace";
 
 const fileLimit = 500 * 1024;
 const signatures = [
@@ -17,7 +17,7 @@ export async function saveMonitoringFile<T extends PgQueryResultHKT>(db:PgDataba
   const kind = z.enum(["product", "batch"]).parse(form.get("kind"));
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0 || file.size > fileLimit) throw new WorkspaceInputError();
-  return withManagedWorkspace(db,actorId,organizationId,async tx => {
+  return withWorkspace(db,actorId,organizationId,"write-content",async tx => {
     if (!await monitoringEnabled(tx,organizationId)) return undefined;
     const bytes = Buffer.from(await file.arrayBuffer());
     const format = signatures.find(signature => signature.bytes.every((byte,index) => bytes[index] === byte));

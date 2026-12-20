@@ -164,6 +164,8 @@ tbody th{font-weight:550}
 .calendar-empty{margin-top:12px}
 .record-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .module-form>.record-actions{margin-top:14px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+td select{min-height:39px;border:1px solid #94a3b8;border-radius:8px;background:#fff;padding:6px 10px}
 
 .public-nav-actions,.hero-actions{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .public-nav-link:hover,.hero-demo:hover{text-decoration:underline}

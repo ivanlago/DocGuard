@@ -1,10 +1,11 @@
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { getDatabase } from "../db/client";
 import { auditEvents, batchActions, batchNotices, documents, memberships, monitoredBatches, monitoredProductCategories, monitoredProducts, monitoringFiles, productMonitoring, users } from "../db/schema";
 import { daysBetween, documentStatus, localDate } from "../domain/document-status";
-import { withManagedWorkspace, WorkspaceInputError } from "./workspace";
+import { alertResponsibleRoles, type PermissionAction } from "../domain/permissions";
+import { withWorkspace, WorkspaceInputError } from "./workspace";
 
 export const defaultAlertDays = [180, 90, 60, 30, 15, 7, 1, 0];
 export const dispositions = ["Devolução ao fornecedor", "Segregação", "Recolhimento", "Descarte", "Consumo integral", "Encerramento", "Outra"] as const;
@@ -49,9 +50,17 @@ export async function monitoringEnabled(db: Database, organizationId: string) {
   return row?.enabled === true;
 }
 
+// Ligar o módulo, alertas por e-mail e categorias são configurações
+// (owner/admin); produtos, lotes e providências são conteúdo
+// (owner/admin/editor).
+const mutationPermission: Record<string, PermissionAction> = {
+  toggle: "settings", "email-alerts": "settings", category: "settings",
+  product: "write-content", batch: "write-content", disposition: "write-content",
+};
+
 export async function mutateProductMonitoring<T extends PgQueryResultHKT>(db: PgDatabase<T>, actorId: string, organizationId: string, raw: unknown) {
-  return withManagedWorkspace(db, actorId, organizationId, async tx => {
-    const input = inputSchema.parse(raw);
+  const input = inputSchema.parse(raw);
+  return withWorkspace(db, actorId, organizationId, mutationPermission[input.action], async tx => {
     const now = new Date();
     let targetId: string | undefined;
     if (input.action === "toggle") {
@@ -100,8 +109,11 @@ export async function mutateProductMonitoring<T extends PgQueryResultHKT>(db: Pg
           .where(and(eq(monitoredProducts.organizationId,organizationId),eq(monitoredProducts.id,fields.productId)));
         if (!product) throw new WorkspaceInputError();
         if (fields.responsibleId) {
+          // Responsável por alertas: owner/admin/editor com e-mail verificado.
           const [member] = await tx.select({id:memberships.userId}).from(memberships)
-            .where(and(eq(memberships.organizationId,organizationId),eq(memberships.userId,fields.responsibleId)));
+            .innerJoin(users,eq(users.id,memberships.userId))
+            .where(and(eq(memberships.organizationId,organizationId),eq(memberships.userId,fields.responsibleId),
+              inArray(memberships.role,alertResponsibleRoles),isNotNull(users.emailVerified)));
           if (!member) throw new WorkspaceInputError();
         }
         const scope = id ? and(eq(monitoredBatches.organizationId,organizationId),eq(monitoredBatches.id,id),isNull(monitoredBatches.closedAt)) : undefined;
@@ -138,7 +150,7 @@ export async function readProductMonitoring(db: Database, organization: {id:stri
   const [products, batches, people, actions, categories, organizationDocuments, files, notices, settings] = await Promise.all([
     db.select().from(monitoredProducts).where(eq(monitoredProducts.organizationId,id)).orderBy(asc(monitoredProducts.name)),
     db.select().from(monitoredBatches).where(eq(monitoredBatches.organizationId,id)).orderBy(asc(monitoredBatches.expiryDate)),
-    db.select({id:users.id,name:users.name,email:users.email}).from(memberships)
+    db.select({id:users.id,name:users.name,email:users.email,role:memberships.role,emailVerified:users.emailVerified}).from(memberships)
       .innerJoin(users,eq(users.id,memberships.userId)).where(eq(memberships.organizationId,id)),
     db.select().from(batchActions).where(eq(batchActions.organizationId,id)).orderBy(desc(batchActions.createdAt)),
     db.select().from(monitoredProductCategories).where(eq(monitoredProductCategories.organizationId,id)).orderBy(asc(monitoredProductCategories.name)),

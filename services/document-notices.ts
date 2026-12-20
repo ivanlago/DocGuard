@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, lte } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { documentNotices, documents, memberships, organizations, users } from "../db/schema";
 import { daysBetween, localDate } from "../domain/document-status";
+import { alertResponsibleRoles } from "../domain/permissions";
 
 export const defaultDocumentAlertDays = [30, 15, 7, 1, 0];
 export const documentAlertDayOptions = [90, 60, 30, 15, 7, 1, 0];
@@ -74,7 +75,7 @@ export async function sendDocumentNoticeMail<T extends PgQueryResultHKT>(db: PgD
   type Group = { email: string; organization: typeof organizations.$inferSelect;
     items: { noticeId: string; title: string; expiryDate: string }[] };
   const groups = new Map<string, Group>();
-  const managersByOrganization = new Map<string, { id: string; email: string; role: string }[]>();
+  const recipientsByOrganization = new Map<string, { id: string; email: string; role: string }[]>();
   for (const { notice, document, organization } of pending) {
     if (!organization.documentAlertsEnabled || document.archivedAt || document.expiryDate !== notice.expiryDate) {
       await finish([notice.id], "skipped");
@@ -84,16 +85,18 @@ export async function sendDocumentNoticeMail<T extends PgQueryResultHKT>(db: PgD
       await finish([notice.id], "failed");
       continue;
     }
-    let managers = managersByOrganization.get(organization.id);
-    if (!managers) {
-      managers = await db.select({ id: users.id, email: users.email, role: memberships.role }).from(memberships)
+    let recipients = recipientsByOrganization.get(organization.id);
+    if (!recipients) {
+      // Responsável pode ser editor; sem responsável válido, o alerta vai ao
+      // owner ou a um admin.
+      recipients = await db.select({ id: users.id, email: users.email, role: memberships.role }).from(memberships)
         .innerJoin(users, eq(users.id, memberships.userId)).where(and(eq(memberships.organizationId, organization.id),
-          isNotNull(users.emailVerified), inArray(memberships.role, ["owner", "admin"])))
+          isNotNull(users.emailVerified), inArray(memberships.role, alertResponsibleRoles)))
         .orderBy(asc(users.id));
-      managersByOrganization.set(organization.id, managers);
+      recipientsByOrganization.set(organization.id, recipients);
     }
-    const recipient = managers.find(member => member.id === document.responsibleId)
-      ?? managers.find(member => member.role === "owner") ?? managers.find(member => member.role === "admin");
+    const recipient = recipients.find(member => member.id === document.responsibleId)
+      ?? recipients.find(member => member.role === "owner") ?? recipients.find(member => member.role === "admin");
     if (!recipient) {
       await finish([notice.id], "skipped");
       continue;
