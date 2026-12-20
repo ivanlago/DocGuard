@@ -212,9 +212,10 @@ export const landingCopy = {
   },
   footer: {
     brand: "Expirion · ISL Digital",
+    terms: "Termos de Uso",
     privacy: "Política de Privacidade",
     dataDeletion: "Exclusão de dados",
-    navLabel: "Privacidade e dados",
+    navLabel: "Termos, privacidade e dados",
   },
 } as const;
 
