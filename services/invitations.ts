@@ -8,6 +8,7 @@ import {
 } from "../domain/permissions";
 import { assertCanAddMember } from "./billing";
 import { loginEmail } from "./email-access";
+import { logger } from "./logger";
 
 export const invitationLifetimeDays = 7;
 
@@ -391,7 +392,12 @@ export async function sendInvitationEmail(
   const key = env.RESEND_API_KEY;
   const from = env.EMAIL_FROM;
   const appUrl = env.AUTH_URL;
-  if (!key || !from || !appUrl) return false;
+  if (!key || !from || !appUrl) {
+    logger.warn("email.invitation_disabled", {
+      organizationId: created.invitation.organizationId, reason: "not_configured",
+    });
+    return false;
+  }
   const { invitation, token, organizationName } = created;
   const link = new URL("/convite/" + token, appUrl).toString();
   const role = roleLabels[invitation.role];
@@ -424,5 +430,15 @@ export async function sendInvitationEmail(
     },
     body: JSON.stringify({ from, to: [invitation.email], subject, text, html }),
   }).catch(() => null);
-  return response?.ok === true;
+  if (response?.ok) {
+    logger.info("email.invitation_sent", {
+      organizationId: invitation.organizationId, invitationId: invitation.id,
+    });
+    return true;
+  }
+  await logger.error("email.invitation_failed", {
+    organizationId: invitation.organizationId, invitationId: invitation.id,
+    providerStatus: response?.status ?? null,
+  });
+  return false;
 }

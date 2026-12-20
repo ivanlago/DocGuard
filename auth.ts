@@ -14,6 +14,7 @@ import { googleLinkCookie, linkVerifiedGmail, validGoogleLink, verifiedGmailAddr
 import { isSocialProvider, socialCredentials } from "./services/social-login";
 import { readMfaSession } from "./services/mfa";
 import { emailCodeEnabled } from "./services/email-access";
+import { logger } from "./services/logger";
 
 declare module "next-auth" {
   interface Session {
@@ -85,7 +86,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth((request) => {
             html: `<html lang="pt-BR"><body><h1>${subject}</h1><p>${intro}</p><p><a href="${href}">${label}</a></p><p>${expiry}</p><p>${footer}</p></body></html>`,
           }),
         });
-        if (!response.ok) throw new Error("Falha no envio do link de acesso.");
+        if (!response.ok) {
+          await logger.error("email.access_link_failed", { provider: id, providerStatus: response.status });
+          throw new Error("Falha no envio do link de acesso.");
+        }
+        logger.info("email.access_link_sent", { provider: id });
       },
     };
   }

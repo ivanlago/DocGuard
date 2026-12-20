@@ -3,6 +3,7 @@ import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDatabase } from "../db/client";
 import { batchNotices, monitoredBatches, productMonitoring } from "../db/schema";
+import { logger } from "./logger";
 
 export async function sendBatchNoticeWebhook(db:ReturnType<typeof getDatabase>, now = new Date()) {
   const secret = process.env.PRODUCT_ALERT_WEBHOOK_SECRET;
@@ -29,6 +30,13 @@ export async function sendBatchNoticeWebhook(db:ReturnType<typeof getDatabase>, 
       await db.update(batchNotices).set({webhookSentAt:now}).where(and(eq(batchNotices.id,event.id),
         eq(batchNotices.organizationId,organization.data),isNull(batchNotices.webhookSentAt)));
       sent++;
+      logger.info("webhook.batch_notice_sent", { organizationId: organization.data, noticeId: event.id });
+    } else {
+      // Sem webhookSentAt, o próximo job tenta de novo (janela de 72h).
+      logger.warn("webhook.batch_notice_deferred", {
+        organizationId: organization.data, noticeId: event.id,
+        providerStatus: response?.status ?? null, retryable: true,
+      });
     }
   }
   return sent;

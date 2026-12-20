@@ -4,6 +4,7 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { documentNotices, documents, memberships, organizations, users } from "../db/schema";
 import { daysBetween, localDate } from "../domain/document-status";
 import { alertResponsibleRoles } from "../domain/permissions";
+import { logger } from "./logger";
 
 export const defaultDocumentAlertDays = [30, 15, 7, 1, 0];
 export const documentAlertDayOptions = [90, 60, 30, 15, 7, 1, 0];
@@ -61,7 +62,12 @@ export async function sendDocumentNoticeMail<T extends PgQueryResultHKT>(db: PgD
   const key = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
   const appUrl = process.env.AUTH_URL;
-  if (!key || !from || !appUrl || process.env.DOCUMENT_ALERT_EMAIL_ENABLED !== "true") return 0;
+  if (!key || !from || !appUrl || process.env.DOCUMENT_ALERT_EMAIL_ENABLED !== "true") {
+    logger.warn("email.document_notices_disabled", {
+      reason: process.env.DOCUMENT_ALERT_EMAIL_ENABLED !== "true" ? "flag_off" : "not_configured",
+    });
+    return 0;
+  }
   const pending = await db.select({ notice: documentNotices, document: documents, organization: organizations })
     .from(documentNotices)
     .innerJoin(documents, and(eq(documents.id, documentNotices.documentId),
@@ -127,8 +133,22 @@ export async function sendDocumentNoticeMail<T extends PgQueryResultHKT>(db: PgD
     if (response?.ok) {
       await finish(ids, "sent");
       sent += ids.length;
+      logger.info("email.document_notices_sent", {
+        organizationId: group.organization.id, notices: ids.length,
+      });
     } else if (response && response.status < 500 && ![409, 429].includes(response.status)) {
       await finish(ids, "failed");
+      await logger.error("email.document_notices_failed", {
+        organizationId: group.organization.id, notices: ids.length,
+        providerStatus: response.status, retryable: false,
+      });
+    } else {
+      // 5xx/409/429 ou rede: continua "pending" e tenta de novo no próximo
+      // job (até o limite de 20h, quando vira "failed").
+      logger.warn("email.document_notices_deferred", {
+        organizationId: group.organization.id, notices: ids.length,
+        providerStatus: response?.status ?? null, retryable: true,
+      });
     }
   }
   return sent;

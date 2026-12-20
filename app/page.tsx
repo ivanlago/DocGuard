@@ -150,6 +150,7 @@ export default function Home() {
     <footer className="wrap footer">
       <span>{copy.footer.brand}</span>
       <nav aria-label={copy.footer.navLabel}>
+        <Link href="/termos">{copy.footer.terms}</Link>
         <Link href="/privacidade">{copy.footer.privacy}</Link>
         <Link href="/exclusao-de-dados">{copy.footer.dataDeletion}</Link>
       </nav>
