@@ -25,7 +25,7 @@ section[id]{scroll-margin-top:20px}
 .hero{--hero-accent:#00e7da;position:relative;overflow:hidden;background:radial-gradient(ellipse at 3% 115%,#008b88 0,transparent 29%),radial-gradient(ellipse at 95% -10%,#0f766e66 0,transparent 45%),#031d2d}
 .hero-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(32px,4vw,64px);align-items:center;padding-block:clamp(48px,5vw,80px) clamp(56px,6vw,96px)}
 .eyebrow{color:var(--hero-accent);font-weight:700;font-size:clamp(.88rem,1.2vw,1.05rem);margin:0}
-.hero h1{font-size:clamp(2.25rem,4vw,3.9rem);line-height:1.05;margin:20px 0 22px;text-wrap:balance}
+.hero h1{font-size:clamp(2.25rem,4vw,3.9rem);font-weight:850;line-height:1.01;letter-spacing:-.045em;margin:20px 0 22px;text-wrap:balance}
 .hero .lead{color:#e2e8f0;font-size:clamp(1.05rem,1.5vw,1.35rem);line-height:1.45;max-width:52ch;margin-bottom:28px}
 .hero .hero-actions{gap:clamp(16px,2.2vw,32px)}
 .hero .button{background:#007d7c;padding:13px 22px;font-size:clamp(1rem,1.25vw,1.2rem)}
@@ -71,12 +71,13 @@ section[id]{scroll-margin-top:20px}
    para provas e cartão de alerta não ficarem abaixo da dobra. Mobile intacto. */
 @media(min-width:768px){
   .hero-grid{align-content:center;min-height:min(calc(100svh - 76px),920px);padding-block:clamp(28px,4.5vh,56px) clamp(32px,5vh,64px)}
-  /* Coluna de texto acompanha a altura do painel: estica até a linha do grid
-     (definida pelo bloco mais alto) e distribui o respiro entre os blocos. */
-  .hero-copy{align-self:stretch;display:flex;flex-direction:column;justify-content:space-between}
-  .hero h1{font-size:clamp(2.25rem,min(4vw,6.2vh),3.9rem);margin:clamp(12px,1.8vh,20px) 0 clamp(14px,2vh,22px)}
-  .hero .lead{font-size:clamp(1rem,min(1.5vw,2.1vh),1.35rem);margin-bottom:clamp(18px,2.6vh,28px)}
-  .hero-proof{margin-top:clamp(18px,2.8vh,30px);gap:8px}
+  /* Coluna de texto acompanha a altura do painel sem espalhar os blocos:
+     estica até a linha do grid e centra o conjunto, com respiro curto e
+     previsível entre selo, título, lead, botões e provas. */
+  .hero-copy{align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+  .hero h1{font-size:clamp(2.3rem,min(4.15vw,6.5vh),4.05rem);margin:clamp(10px,1.5vh,16px) 0 clamp(12px,1.7vh,18px)}
+  .hero .lead{font-size:clamp(1rem,min(1.5vw,2.1vh),1.35rem);line-height:1.42;margin-bottom:clamp(16px,2.2vh,24px)}
+  .hero-proof{margin-top:clamp(16px,2.3vh,24px);gap:8px}
   .hero-visual{padding-bottom:26px}
   .hero-tabs{margin-bottom:10px}
   .hero-tab{padding:6px 13px}
@@ -97,11 +98,12 @@ section[id]{scroll-margin-top:20px}
    Os tetos em vh mantêm provas e cartão de alerta na primeira dobra;
    em telas baixas (<=820px) vale o bloco compacto acima, sem aumento. */
 @media(min-width:1024px) and (min-height:821px){
+  .hero-grid{grid-template-columns:minmax(0,1.03fr) minmax(0,1fr)}
   .hero .eyebrow{font-size:clamp(1rem,1.35vw,1.12rem)}
-  .hero h1{font-size:clamp(2.6rem,min(4.35vw,7vh),4.3rem);line-height:1.04;margin-block:clamp(18px,2.2vh,26px)}
-  .hero .lead{font-size:clamp(1.1rem,min(1.65vw,2.35vh),1.45rem);line-height:1.5;margin-bottom:clamp(24px,3vh,34px)}
+  .hero h1{font-size:clamp(2.7rem,min(4.55vw,7.35vh),4.5rem);line-height:1;margin-block:clamp(14px,1.8vh,20px) clamp(14px,1.9vh,20px)}
+  .hero .lead{font-size:clamp(1.08rem,min(1.6vw,2.25vh),1.4rem);line-height:1.45;margin-bottom:clamp(20px,2.5vh,28px)}
   .hero .button{padding:15px 26px;font-size:1.2rem}
-  .hero-proof{margin-top:clamp(24px,3.2vh,36px);gap:12px;font-size:1.04rem}
+  .hero-proof{margin-top:clamp(20px,2.6vh,28px);gap:10px;font-size:1.04rem}
 }
 .cards.feature-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
 .cards.segment-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
