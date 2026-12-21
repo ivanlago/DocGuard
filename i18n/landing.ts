@@ -114,7 +114,7 @@ const en: LandingCopy = {
       "Track everything on the dashboard and get alerts before each expiry date.",
     ],
     timelineLabel: "Default email alert lead times",
-    timelineUnit: "{days} days",
+    timelineUnit: { one: "{days} day", other: "{days} days" },
     timelineDue: "expiry",
     timelineNote:
       "By default, alerts arrive 30, 15, 7 and 1 day before and on the expiry date itself. Lead times are configurable per company.",
@@ -259,7 +259,7 @@ const en: LandingCopy = {
     columns: { document: "Document", category: "Category", expiry: "Expiry", status: "Status" },
     statusValid: "Valid",
     statusExpired: "Expired",
-    statusUpcoming: "In {days} days",
+    statusUpcoming: { one: "In {days} day", other: "In {days} days" },
     groups: {
       operatingPermit: { title: "Operating permit", category: "Licenses" },
       businessInsurance: { title: "Business insurance", category: "Insurance" },
@@ -373,7 +373,7 @@ const es: LandingCopy = {
       "Sigue todo en el panel y recibe los alertas antes de cada vencimiento.",
     ],
     timelineLabel: "Anticipación predeterminada de los alertas por correo",
-    timelineUnit: "{days} días",
+    timelineUnit: { one: "{days} día", other: "{days} días" },
     timelineDue: "vencimiento",
     timelineNote:
       "Por defecto, los alertas llegan 30, 15, 7 y 1 día antes y el propio día del vencimiento. Los plazos son configurables por empresa.",
@@ -518,7 +518,7 @@ const es: LandingCopy = {
     columns: { document: "Documento", category: "Categoría", expiry: "Vencimiento", status: "Estado" },
     statusValid: "Válido",
     statusExpired: "Vencido",
-    statusUpcoming: "En {days} días",
+    statusUpcoming: { one: "En {days} día", other: "En {days} días" },
     groups: {
       operatingPermit: { title: "Licencia de funcionamiento", category: "Licencias" },
       businessInsurance: { title: "Seguro empresarial", category: "Seguros" },
