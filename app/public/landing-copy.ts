@@ -1,11 +1,7 @@
-// Textos da página principal em chaves separadas, prontos para tradução.
-//
-// O Expirion é um produto amplo e será multilíngue: nenhum texto da landing
-// vive dentro de imagem e nenhum texto visível fica solto no JSX. Para um novo
-// idioma, crie um objeto com as mesmas chaves e troque `landingLocale`;
-// datas relativas, números e preços já saem via Intl com o locale ativo.
-//
-// Placeholders usam {nome} e são preenchidos por `formatCopy`.
+// Dicionário pt-BR das superfícies públicas (landing, preços, demo).
+// É o idioma-fonte: en/es em i18n/landing.ts são tipados a partir dele,
+// então chave faltante quebra a compilação. Nenhum texto vive em imagem
+// nem solto no JSX. Placeholders usam {nome} via `formatCopy`.
 
 export const landingLocale = "pt-BR";
 
@@ -210,6 +206,70 @@ export const landingCopy = {
     text: "14 dias de teste grátis, sem cartão de crédito.",
     cta: "Começar grátis",
   },
+  nav: {
+    ariaLabel: "Navegação principal",
+    features: "Recursos",
+    howItWorks: "Como funciona",
+    segments: "Segmentos",
+    faq: "FAQ",
+    pricing: "Planos",
+    signIn: "Entrar",
+    createAccount: "Criar conta",
+  },
+  language: {
+    label: "Idioma",
+  },
+  planDescriptions: {
+    starter: "Para equipes pequenas que estão organizando a gestão de documentos.",
+    pro: "Para equipes com mais responsáveis e documentos para acompanhar.",
+    business: "Para operações com um inventário maior e várias equipes.",
+  },
+  pricingPage: {
+    metaTitle: "Planos e contratação",
+    metaDescription: "Compare os planos do Expirion e comece com 14 dias de teste grátis, sem cartão de crédito.",
+    heading: "Planos do Expirion",
+    intro: "Todos os planos começam com 14 dias de teste grátis, sem cartão de crédito. Você só assina se fizer sentido.",
+    note: "Durante o teste valem os limites do plano Pro. Depois, a assinatura é mensal e o cancelamento, feito no próprio painel, vale a partir do próximo ciclo.",
+    enterpriseText: "Converse com a ISL Digital sobre volume, acesso e condições comerciais.",
+    enterpriseCta: "Falar com a ISL Digital",
+  },
+  demo: {
+    metaTitle: "Demonstração",
+    navLabel: "Menu da demonstração",
+    overview: "Visão geral",
+    documents: "Documentos",
+    expirations: "Vencimentos",
+    exampleCompany: "Empresa exemplo",
+    demoEnvironment: "Ambiente de demonstração",
+    home: "Página inicial",
+    fictionalData: "Dados fictícios · Referência {date}",
+    heading: "Visão geral",
+    intro: "Acompanhe a situação documental da sua empresa.",
+    metricsLabel: "Filtrar por situação",
+    metrics: { all: "Documentos", valid: "Válidos", upcoming: "A vencer", expired: "Vencidos" },
+    distribution: "Situação documental",
+    byMonth: "Vencimentos por mês",
+    filtered: "Documentos filtrados",
+    upcomingTitle: "Próximos vencimentos",
+    viewAllUpcoming: "Ver todos a vencer",
+    searchLabel: "Buscar documentos",
+    searchPlaceholder: "Nome ou categoria",
+    search: "Buscar",
+    noneFound: "Nenhum documento encontrado.",
+    clearFilters: "Limpar filtros",
+    columns: { document: "Documento", category: "Categoria", expiry: "Validade", status: "Status" },
+    statusValid: "Válido",
+    statusExpired: "Vencido",
+    statusUpcoming: "Em {days} dias",
+    groups: {
+      operatingPermit: { title: "Alvará de funcionamento", category: "Licenças" },
+      businessInsurance: { title: "Seguro empresarial", category: "Seguros" },
+      digitalCertificate: { title: "Certificado digital A1", category: "Certificados" },
+      operatingLicense: { title: "Licença operacional", category: "Licenças" },
+      safetyTraining: { title: "Treinamento de segurança", category: "Treinamentos" },
+      registryCertificate: { title: "Certidão cadastral", category: "Certidões" },
+    },
+  },
   footer: {
     brand: "Expirion · ISL Digital",
     terms: "Termos de Uso",
@@ -248,16 +308,18 @@ export function formatCopy(template: string, values: Record<string, string>): st
   return template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
 }
 
-const numberFormat = new Intl.NumberFormat(landingLocale);
-const relativeDayFormat = new Intl.RelativeTimeFormat(landingLocale, { numeric: "always", style: "long" });
-
-export function formatLandingNumber(value: number): string {
-  return numberFormat.format(value);
+export function formatLandingNumber(value: number, locale: string = landingLocale): string {
+  return new Intl.NumberFormat(locale).format(value);
 }
 
-/** "vence em 3 dias" / "venceu há 2 dias" / "vence hoje", via Intl. */
-export function formatDueInDays(days: number): string {
-  if (days === 0) return landingCopy.panel.dueToday;
-  const relative = relativeDayFormat.format(days, "day");
-  return formatCopy(days > 0 ? landingCopy.panel.dueIn : landingCopy.panel.overdue, { relative });
+/** Prazo relativo via Intl no idioma ativo ("vence em 3 dias" etc.). */
+export function formatDueInDays(
+  days: number,
+  locale: string = landingLocale,
+  panel: { dueIn: string; overdue: string; dueToday: string } = landingCopy.panel,
+): string {
+  if (days === 0) return panel.dueToday;
+  const relative = new Intl.RelativeTimeFormat(locale, { numeric: "always", style: "long" })
+    .format(days, "day");
+  return formatCopy(days > 0 ? panel.dueIn : panel.overdue, { relative });
 }
