@@ -16,7 +16,7 @@ export default function TermsPage() {
         Estes Termos de Uso regulam o acesso e o uso do Expirion, serviço de acompanhamento de vencimentos
         operado pela ISL Desenvolvimento e Tecnologia (ISL Digital), CNPJ [PREENCHER: CNPJ], com sede em
         [PREENCHER: endereço completo da sede], contato{" "}
-        <a href="mailto:contato@isl.digital?subject=Termos%20de%20Uso%20do%20Expirion">contato@isl.digital</a>.
+        <a href="mailto:contato@expirion.cloud?subject=Termos%20de%20Uso%20do%20Expirion">contato@expirion.cloud</a>.
         Ao criar uma conta, aceitar um convite de equipe ou usar o serviço, você concorda com estes Termos e
         com a <Link href="/privacidade">Política de Privacidade</Link>. Se você usa o Expirion em nome de uma
         empresa ou organização, declara ter poderes para representá-la e vinculá-la a estes Termos; nesse
@@ -192,7 +192,7 @@ export default function TermsPage() {
       </p>
       <p>
         O suporte é prestado pelo e-mail{" "}
-        <a href="mailto:contato@isl.digital?subject=Suporte%20Expirion">contato@isl.digital</a>.
+        <a href="mailto:contato@expirion.cloud?subject=Suporte%20Expirion">contato@expirion.cloud</a>.
         [PREENCHER: horário de atendimento e prazo alvo de primeira resposta, se forem assumidos.]
       </p>
 
@@ -263,7 +263,7 @@ export default function TermsPage() {
         Estes Termos são regidos pela legislação brasileira. Fica eleito o foro da comarca de
         [PREENCHER: comarca da sede] para dirimir controvérsias, ressalvado o foro que a legislação aplicável
         assegure ao consumidor ou a outra parte protegida. Comunicações formais podem ser enviadas para{" "}
-        <a href="mailto:contato@isl.digital?subject=Termos%20de%20Uso%20do%20Expirion">contato@isl.digital</a>.
+        <a href="mailto:contato@expirion.cloud?subject=Termos%20de%20Uso%20do%20Expirion">contato@expirion.cloud</a>.
       </p>
 
       <p>
