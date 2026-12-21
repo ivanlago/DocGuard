@@ -208,3 +208,11 @@
 - Preços exibidos por idioma (BRL/USD/EUR) e formatos Intl (prazos relativos, números, datas da demo). Sitemap com alternates. CSS novo com propriedades lógicas.
 - Testes novos em `i18n/i18n.test.ts`: chaves/placeholders idênticos entre idiomas, string não traduzida, rotas/detecção/hreflang e prazos relativos en/es.
 - Pendente na Onda 1: revisão humana en/es, decisão ES LatAm (USD/EUR), extração de strings do app logado/login/cadastro com preferência do usuário/organização, e-mails no idioma do destinatário, `locale` na Stripe, termos/privacidade traduzidos com revisão jurídica e `<html lang>` no servidor (migração para `app/[locale]`).
+
+## Internacionalização — Onda 1, etapa 2 (app logado + autenticação)
+
+- Plural da linha do tempo/demo corrigido com `Intl.PluralRules` (singular em 1 dia/day/día).
+- Login/cadastro/convite ganharam rotas `/en` e `/es` (pt-BR na raiz); código por e-mail, MFA, conta e passkeys traduzidos via cookie de idioma. CTAs públicos en/es apontam para o cadastro localizado.
+- Workspace inteiro traduzido (home/onboarding, dashboard, navegação, documentos, vencimentos, calendário, entidades, solicitações, contratos, produtos/lotes com leitura assistida de rótulo, relatórios, auditoria, configurações/equipe/assinatura/alertas) com dicionários tipados `i18n/auth.ts`, `i18n/workspace.ts`, `i18n/sections.ts` e testes de chaves/placeholders.
+- Preferência de idioma: cookie `expirion-locale` (seletor no app/páginas públicas) > `organizations.locale` > pt-BR. Sem migração nova; persistência por usuário no banco fica para a tela de preferências da conta.
+- Pendente na Onda 1: revisão humana en/es, decisão ES LatAm (USD/EUR), e-mails no idioma do destinatário, `locale` na Stripe, termos/privacidade traduzidos com revisão jurídica e `<html lang>` no servidor.

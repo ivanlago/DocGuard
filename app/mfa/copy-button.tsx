@@ -2,14 +2,16 @@
 
 import { useState } from "react";
 
-export function CopyButton({ value, label }: { value: string; label: string }) {
+export function CopyButton({ value, label, copiedLabel, manualLabel }: {
+  value: string; label: string; copiedLabel: string; manualLabel: string;
+}) {
   const [status, setStatus] = useState("");
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
-      setStatus("Copiado.");
+      setStatus(copiedLabel);
     } catch {
-      setStatus("Selecione e copie o texto manualmente.");
+      setStatus(manualLabel);
     }
   }
   return <div className="mfa-copy">

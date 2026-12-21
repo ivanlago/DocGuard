@@ -112,7 +112,7 @@ export const landingCopy = {
       "Acompanhe no painel e receba os alertas antes de cada vencimento.",
     ],
     timelineLabel: "Antecedência padrão dos alertas por e-mail",
-    timelineUnit: "{days} dias",
+    timelineUnit: { one: "{days} dia", other: "{days} dias" },
     timelineDue: "vencimento",
     timelineNote:
       "Por padrão, os alertas chegam 30, 15, 7 e 1 dia antes e no dia do vencimento. As faixas são configuráveis por empresa.",
@@ -260,7 +260,7 @@ export const landingCopy = {
     columns: { document: "Documento", category: "Categoria", expiry: "Validade", status: "Status" },
     statusValid: "Válido",
     statusExpired: "Vencido",
-    statusUpcoming: "Em {days} dias",
+    statusUpcoming: { one: "Em {days} dia", other: "Em {days} dias" },
     groups: {
       operatingPermit: { title: "Alvará de funcionamento", category: "Licenças" },
       businessInsurance: { title: "Seguro empresarial", category: "Seguros" },
@@ -306,6 +306,17 @@ export const alertTimelineDays = [30, 15, 7, 1] as const;
 
 export function formatCopy(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
+}
+
+/** Plural correto via Intl.PluralRules ("1 dia/day/día" vs "7 dias/days/días"). */
+export function formatPluralDays(
+  days: number,
+  locale: string,
+  forms: { one: string; other: string },
+): string {
+  const category = new Intl.PluralRules(locale).select(days);
+  const template = category === "one" ? forms.one : forms.other;
+  return formatCopy(template, { days: formatLandingNumber(days, locale) });
 }
 
 export function formatLandingNumber(value: number, locale: string = landingLocale): string {

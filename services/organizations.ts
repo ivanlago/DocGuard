@@ -63,6 +63,8 @@ export async function getOrganizationOverview<T extends PgQueryResultHKT>(
   const [organization] = await db.select({
     id: organizations.id,
     name: organizations.name,
+    // Idioma da organização: fallback do preferredLocale() no workspace.
+    locale: organizations.locale,
     role: memberships.role,
   }).from(memberships)
     .innerJoin(organizations, eq(organizations.id, memberships.organizationId))

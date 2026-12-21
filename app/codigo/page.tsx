@@ -6,10 +6,18 @@ import { getDatabase } from "../../db/client";
 import { findCommercialPlan, registrationPath } from "../../domain/commercial-plans";
 import { codeLifetimeSeconds, emailCodeEnabled, enterWithPassword, issueEmailCode, loginEmail, newPassword, redeemEmailCode, type EmailAccessPurpose } from "../../services/email-access";
 import { EmailRateLimited } from "../../services/auth-email-limit";
-import { safeReturnPath } from "../../domain/return-path";
+import { getAuthCopy, localizedReturnPath } from "../../i18n/auth";
+import { localizedPath } from "../../i18n/locales";
+import { preferredLocale } from "../../i18n/server";
+import { formatCopy } from "../public/landing-copy";
+import { logger } from "../../services/logger";
 
-export const metadata = { title: "Acesso por e-mail", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata() {
+  const locale = await preferredLocale();
+  return { title: getAuthCopy(locale).code.metaTitle, robots: { index: false, follow: false } };
+}
 
 function context() {
   if (!authAvailable() || !emailCodeEnabled()) notFound();
@@ -30,15 +38,19 @@ function challengeCookie(secure: boolean) {
 }
 
 async function deliverCode(email: string, code: string) {
+  const copy = getAuthCopy(await preferredLocale()).code;
   const response = await fetch("https://api.resend.com/emails",{
     method:"POST",
     headers:{ Authorization:`Bearer ${process.env.RESEND_API_KEY}`, "Content-Type":"application/json" },
     body:JSON.stringify({
-      from:process.env.EMAIL_FROM, to:email, subject:"Seu código do Expirion",
-      text:`Seu código para o Expirion é ${code}. Ele vale por 10 minutos. Se você não solicitou o código, ignore este e-mail.`,
+      from:process.env.EMAIL_FROM, to:email, subject:copy.emailSubject,
+      text:formatCopy(copy.emailBody, { code }),
     }),
   });
-  if (!response.ok) throw new Error("Falha no envio do código");
+  if (!response.ok) {
+    await logger.error("email.access_code_provider_failed", { providerStatus: response.status });
+    throw new Error("Falha no envio do código");
+  }
 }
 
 async function sendCode(purpose: EmailAccessPurpose, planId: string | undefined, returnTo: string | undefined, form: FormData) {
@@ -50,7 +62,9 @@ async function sendCode(purpose: EmailAccessPurpose, planId: string | undefined,
   try {
     id = await issueEmailCode(getDatabase(),email.data,purpose,secret,deliverCode);
   } catch (error) {
-    if (!(error instanceof EmailRateLimited)) console.error("Falha ao solicitar código de acesso");
+    if (!(error instanceof EmailRateLimited)) {
+      await logger.error("email.access_code_request_failed", { purpose, error });
+    }
     redirect(formPath(purpose,planId,"indisponivel",returnTo));
   }
   (await cookies()).set(challengeCookie(secure),id,{
@@ -103,47 +117,48 @@ export default async function EmailAccess({searchParams}:{
   searchParams:Promise<{finalidade?:string;plano?:string;etapa?:string;metodo?:string;retorno?:string}>;
 }) {
   context();
-  const {finalidade,plano,etapa,metodo,retorno} = await searchParams;
-  const returnTo = safeReturnPath(retorno);
+  const [{finalidade,plano,etapa,metodo,retorno}, locale] = await Promise.all([searchParams, preferredLocale()]);
+  const copy = getAuthCopy(locale);
+  const returnTo = localizedReturnPath(retorno, locale);
   const purpose = finalidade === "cadastro" || finalidade === "senha" ? finalidade : "login";
   const passwordForm = etapa === "credenciais" || metodo === "senha";
   const confirm = etapa === "confirmar" || etapa === "codigo-invalido" || etapa === "senha-invalida";
   const errors: Record<string,string> = {
-    "email-invalido":"Informe um e-mail válido.",
-    "codigo-invalido":"Código inválido ou expirado. Confira o código ou solicite outro.",
-    "senha-invalida":"Use uma senha de 15 a 128 caracteres e repita a mesma senha.",
-    expirado:"O código expirou. Solicite outro.",
-    credenciais:"Não foi possível entrar. Confira os dados ou solicite um código por e-mail.",
-    indisponivel:"Não foi possível emitir um código agora. Aguarde alguns minutos e tente novamente.",
+    "email-invalido":copy.code.errors.invalidEmail,
+    "codigo-invalido":copy.code.errors.invalidCode,
+    "senha-invalida":copy.code.errors.invalidPassword,
+    expirado:copy.code.errors.expired,
+    credenciais:copy.code.errors.credentials,
+    indisponivel:copy.code.errors.unavailable,
   };
   const error = etapa && Object.hasOwn(errors,etapa) ? errors[etapa] : undefined;
   return <main className="wrap section"><div className="card access">
-    <Link href="/login">← Voltar para o login</Link>
-    <h1>{passwordForm ? "Entrar com e-mail e senha" : purpose === "senha" ? "Definir ou recuperar senha" : confirm ? "Digite o código do e-mail" : "Receber código por e-mail"}</h1>
+    <Link href={localizedPath(locale, "/login") + (returnTo ? "?retorno=" + returnTo : "")}>← {copy.code.backToLogin}</Link>
+    <h1>{passwordForm ? copy.code.titlePassword : purpose === "senha" ? copy.code.titleSetPassword : confirm ? copy.code.titleEnterCode : copy.code.titleReceiveCode}</h1>
     {error && <p role="alert">{error}</p>}
     {passwordForm ? <>
       <form className="access-form" action={checkPassword.bind(null,returnTo)}>
-        <label htmlFor="email">E-mail</label><input id="email" name="email" type="email" autoComplete="username" required maxLength={254} />
-        <label htmlFor="password">Senha</label><input id="password" name="password" type="password" autoComplete="current-password" required maxLength={128} />
-        <button className="button">Entrar</button>
+        <label htmlFor="email">{copy.common.email}</label><input id="email" name="email" type="email" autoComplete="username" required maxLength={254} />
+        <label htmlFor="password">{copy.code.password}</label><input id="password" name="password" type="password" autoComplete="current-password" required maxLength={128} />
+        <button className="button">{copy.common.signIn}</button>
       </form>
-      <p className="access-switch"><Link href={"/codigo?finalidade=senha" + (returnTo ? "&retorno=" + returnTo : "")}>Definir ou recuperar senha</Link></p>
+      <p className="access-switch"><Link href={"/codigo?finalidade=senha" + (returnTo ? "&retorno=" + returnTo : "")}>{copy.code.defineOrRecover}</Link></p>
     </> : confirm ? <>
-      <p>Se o endereço puder continuar nesta etapa, você receberá um código de 8 dígitos válido por 10 minutos.</p>
+      <p>{copy.code.codeSent}</p>
       <form className="access-form" action={checkCode.bind(null,purpose,plano,returnTo)}>
-        <label htmlFor="code">Código de 8 dígitos</label><input id="code" name="code" required inputMode="numeric" autoComplete="one-time-code" maxLength={8} pattern="[0-9]{8}" />
+        <label htmlFor="code">{copy.code.codeLabel}</label><input id="code" name="code" required inputMode="numeric" autoComplete="one-time-code" maxLength={8} pattern="[0-9]{8}" />
         {purpose === "senha" && <>
-          <label htmlFor="password">Nova senha (mínimo de 15 caracteres)</label>
+          <label htmlFor="password">{copy.code.newPasswordLabel}</label>
           <input id="password" name="password" type="password" autoComplete="new-password" minLength={15} maxLength={128} required />
-          <label htmlFor="confirmation">Repita a nova senha</label>
+          <label htmlFor="confirmation">{copy.code.repeatPasswordLabel}</label>
           <input id="confirmation" name="confirmation" type="password" autoComplete="new-password" minLength={15} maxLength={128} required />
         </>}
-        <button className="button">{purpose === "senha" ? "Salvar senha e entrar" : "Confirmar e entrar"}</button>
+        <button className="button">{purpose === "senha" ? copy.code.savePasswordAndSignIn : copy.code.confirmAndSignIn}</button>
       </form>
-      <p className="access-switch"><Link href={formPath(purpose,plano,undefined,returnTo)}>Solicitar outro código</Link></p>
+      <p className="access-switch"><Link href={formPath(purpose,plano,undefined,returnTo)}>{copy.code.requestAnother}</Link></p>
     </> : <form className="access-form" action={sendCode.bind(null,purpose,plano,returnTo)}>
-      <label htmlFor="email">E-mail</label><input id="email" name="email" type="email" autoComplete="email" maxLength={254} required />
-      <button className="button">Enviar código</button>
+      <label htmlFor="email">{copy.common.email}</label><input id="email" name="email" type="email" autoComplete="email" maxLength={254} required />
+      <button className="button">{copy.code.sendCode}</button>
     </form>}
   </div></main>;
 }

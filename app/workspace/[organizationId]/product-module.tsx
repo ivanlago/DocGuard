@@ -2,15 +2,17 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { getDatabase } from "../../../db/client";
-import { productCopy as copy } from "../../../domain/product-monitoring-copy";
 import { batchImportHeader, importBatchCsv } from "../../../services/batch-import";
 import { saveMonitoringFile } from "../../../services/monitoring-files";
 import { defaultAlertDays, dispositions, filterMonitoredBatches, mutateProductMonitoring, readProductMonitoring } from "../../../services/product-monitoring";
 import type { BatchFilters } from "../../../services/product-monitoring";
-import { documentLabels, WorkspaceInputError } from "../../../services/workspace";
+import { WorkspaceInputError } from "../../../services/workspace";
 import { can, canBeAlertResponsible, type MemberRole } from "../../../domain/permissions";
 import { requireSession } from "../session";
-import { civilDate, DataTable, EditPanel, Field } from "./fields";
+import { DataTable, EditPanel, Field } from "./fields";
+import { getSectionsCopy, type SectionsCopy } from "../../../i18n/sections";
+import { formatAppDate, formatAppNumber } from "../../../i18n/server";
+import type { Locale } from "../../../i18n/locales";
 import { LabelReview } from "./label-review";
 
 type Search = BatchFilters & { produto?:string; lote?:string; resultado?:string };
@@ -35,7 +37,8 @@ async function saveProductModule(organizationId: string, form: FormData) {
   redirect(destination + "?resultado=salvo");
 }
 
-export function ProductModuleSetting({id, enabled}: {id:string; enabled:boolean}) {
+export function ProductModuleSetting({id, enabled, locale = "pt-BR"}: {id:string; enabled:boolean; locale?:Locale}) {
+  const copy = getSectionsCopy(locale).product;
   return <section className="card panel">
     <h2>{copy.title}</h2><p>{copy.settings}</p>
     <form action={saveProductModule.bind(null,id)}>
@@ -77,7 +80,11 @@ async function importBatches(organizationId:string,form:FormData) {
   redirect(path + "?resultado=salvo");
 }
 
-export function ProductModule({id,data,search,timezone,role}: {id:string;data:Data;search:Search;timezone:string;role:MemberRole}) {
+export function ProductModule({id,data,search,timezone,role,locale = "pt-BR"}: {id:string;data:Data;search:Search;timezone:string;role:MemberRole;locale?:Locale}) {
+  const t = getSectionsCopy(locale);
+  const copy = t.product;
+  const date = (value: string | null) => value ? formatAppDate(value, locale) : "—";
+  const num = (value: number) => formatAppNumber(value, locale);
   const canWrite = can(role, "write-content");
   const canSettings = can(role, "settings");
   const path = "/workspace/" + id + "/produtos";
@@ -85,7 +92,7 @@ export function ProductModule({id,data,search,timezone,role}: {id:string;data:Da
   const products = new Map(data.products.map(product => [product.id,product]));
   const documents = new Map(data.documents.map(document => [document.id,document.title]));
   const people = new Map(data.people.map(person => [person.id,person.name ?? person.email]));
-  const dateTime = new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:timezone});
+  const dateTime = new Intl.DateTimeFormat(locale,{dateStyle:"short",timeStyle:"short",timeZone:timezone});
   const editingProduct = products.get(search.produto ?? "");
   const selected = data.batches.find(batch => batch.id === search.lote);
   const active = data.batches.filter(batch => !batch.closedAt);
@@ -96,7 +103,7 @@ export function ProductModule({id,data,search,timezone,role}: {id:string;data:Da
   const {q, status, mes, categoria, unidade, responsavel, produtoId} = search;
   const filters = {q, status, mes, categoria, unidade, responsavel, produtoId};
   const rows = filterMonitoredBatches(data, filters);
-  const branches = [...new Set(data.batches.flatMap(batch => batch.branch ? [batch.branch] : []))].sort();
+  const branches = [...new Set(data.batches.flatMap(batch => batch.branch ? [batch.branch] : []))].sort((a,b) => a.localeCompare(b, locale));
   const filterFields = [
     {name:"produtoId", label:copy.product, value:produtoId, options:data.products.map(({id,name}) => [id,name])},
     {name:"categoria", label:copy.productFields.category, value:categoria, options:data.categories.map(({name}) => [name,name])},
@@ -117,7 +124,7 @@ export function ProductModule({id,data,search,timezone,role}: {id:string;data:Da
       {[[copy.monitored,active.length],[copy.valid,valid],[copy.upcoming,soon],[copy.expired,expired],
         [copy.pending,active.filter(batch => batch.status === "expired" && !acted.has(batch.id)).length],
         [copy.closed,data.batches.length-active.length]].map(([label,value]) =>
-        <div key={label} className="card metric"><span>{label}</span><strong>{value}</strong></div>)}
+        <div key={label} className="card metric"><span>{label}</span><strong>{num(Number(value))}</strong></div>)}
     </div>
     <section className="card panel">
       <div className="table-heading"><h2>{copy.batches}</h2><div className="record-actions">
@@ -125,7 +132,7 @@ export function ProductModule({id,data,search,timezone,role}: {id:string;data:Da
         <Link href={{pathname:path + "/exportar", query:filters}}>{copy.export}</Link>
       </div></div>
       {active.length > 0 && <div className="batch-distribution" role="img"
-        aria-label={`${copy.valid} ${valid}, ${copy.upcoming} ${soon}, ${copy.expired} ${expired}`}>
+        aria-label={`${copy.valid} ${num(valid)}, ${copy.upcoming} ${num(soon)}, ${copy.expired} ${num(expired)}`}>
         <span style={{flexGrow:valid}} data-state="valid" />
         <span style={{flexGrow:soon}} data-state="upcoming" />
         <span style={{flexGrow:expired}} data-state="expired" />
@@ -141,16 +148,16 @@ export function ProductModule({id,data,search,timezone,role}: {id:string;data:Da
         </Field>)}
         <Field name="status" label={copy.status}><select name="status" defaultValue={search.status ?? ""}>
           <option value="">{copy.all}</option>
-          {["valid","upcoming","today","expired"].map(key => <option key={key} value={key}>{documentLabels[key as keyof typeof documentLabels]}</option>)}
+          {["valid","upcoming","today","expired"].map(key => <option key={key} value={key}>{t.documentStatus[key as keyof typeof t.documentStatus]}</option>)}
           <option value="closed">{copy.closed}</option>
         </select></Field>
         <button className="button">{copy.filter}</button>
       </form>
       <DataTable headers={[copy.product,copy.batchFields.code,copy.date,copy.status,copy.days,copy.criticality,copy.operational,copy.open]} empty={copy.noBatches}
         rows={rows.map(batch => ({id:batch.id,cells:[
-          products.get(batch.productId)?.name,batch.code,civilDate(batch.expiryDate),
-          <span key="status" className={"status "+batch.status}>{documentLabels[batch.status]}</span>,
-          batch.days,batch.closedAt ? "—" : batch.alert ?? "—",batch.closedAt ? copy.closed : copy.active,
+          products.get(batch.productId)?.name,batch.code,date(batch.expiryDate),
+          <span key="status" className={"status "+batch.status}>{t.documentStatus[batch.status]}</span>,
+          num(batch.days),batch.closedAt || batch.alert === undefined ? "—" : num(batch.alert),batch.closedAt ? copy.closed : copy.active,
           <Link key="open" href={path+"?lote="+batch.id+"#lote"}>{copy.open}</Link>,
         ]}))} />
     </section>
@@ -162,27 +169,27 @@ export function ProductModule({id,data,search,timezone,role}: {id:string;data:Da
       <h3>{copy.noticeHistory}</h3>
       <DataTable headers={[copy.recordedAt,copy.date,copy.criticality,copy.delivery]} empty={copy.noNotices}
         rows={data.notices.filter(notice => notice.batchId === selected.id).map(notice => ({id:notice.id,cells:[
-          dateTime.format(notice.createdAt),civilDate(notice.expiryDate),notice.threshold === -1 ? copy.escalated : notice.threshold,
+          dateTime.format(notice.createdAt),date(notice.expiryDate),notice.threshold === -1 ? copy.escalated : num(notice.threshold),
           notice.mailState ? copy.deliveryState[notice.mailState] : "—",
         ]}))} />
       <h3>{copy.actions}</h3>
       <DataTable headers={[copy.lastAction,copy.responsible,copy.batchFields.notes,copy.supportingDocument]} empty={copy.emptyActions}
         rows={data.actions.filter(action => action.batchId === selected.id).map(action => ({
-          id:action.id,cells:[action.action+" · "+dateTime.format(action.createdAt),people.get(action.actorId) ?? "—",action.notes,
+          id:action.id,cells:[((t.dispositions as Record<string,string>)[action.action] ?? action.action)+" · "+dateTime.format(action.createdAt),people.get(action.actorId) ?? "—",action.notes,
             action.documentId ? documents.get(action.documentId) : "—"],
         }))} />
       {canWrite && !selected.closedAt && <form action={save} className="module-form">
         <input type="hidden" name="action" value="disposition" /><input type="hidden" name="id" value={selected.id} />
         <Field name="kind" label={copy.lastAction}><select name="kind" required defaultValue="">
-          <option value="" disabled>—</option>{dispositions.map(kind => <option key={kind}>{kind}</option>)}
+          <option value="" disabled>—</option>{dispositions.map(kind => <option key={kind} value={kind}>{t.dispositions[kind]}</option>)}
         </select></Field>
         <Field name="customKind" label={copy.customDisposition} optional />
         <Field name="notes" label={copy.batchFields.notes} optional />
-        <DocumentSelect label={copy.supportingDocument} documents={data.documents} />
+        <DocumentSelect label={copy.supportingDocument} documents={data.documents} copy={copy} />
         <button className="button">{copy.disposition}</button>
       </form>}
     </section>}
-    {selected && <MonitoringFiles path={path} organizationId={id} parentId={selected.id} kind="batch"
+    {selected && <MonitoringFiles path={path} organizationId={id} parentId={selected.id} kind="batch" copy={copy} locale={locale}
       files={data.files.filter(file => file.batchId === selected.id)} canUpload={canWrite && !selected.closedAt} canWrite={canWrite} />}
     {canWrite && products.size > 0 && !selected?.closedAt && <EditPanel title={selected ? copy.editBatch : copy.newBatch} action="batch" save={save} editing={selected?.id} back={path} button={copy.newBatch}>
       <Field name="productId" label={copy.product}><select name="productId" required defaultValue={selected?.productId ?? ""}>
@@ -195,7 +202,7 @@ export function ProductModule({id,data,search,timezone,role}: {id:string;data:Da
       <Field name="responsibleId" label={copy.responsible}><select name="responsibleId" defaultValue={selected?.responsibleId ?? ""}>
         <option value="">{copy.unassigned}</option>{data.people.filter(person => canBeAlertResponsible(person.role) && person.emailVerified).map(person => <option key={person.id} value={person.id}>{person.name ?? person.email}</option>)}
       </select></Field>
-      <DocumentSelect label={copy.linkedDocument} documents={data.documents} value={selected?.documentId} />
+      <DocumentSelect label={copy.linkedDocument} documents={data.documents} value={selected?.documentId} copy={copy} />
       <Field name="alertDays" label={copy.alerts} optional value={selected?.alertDays?.join(", ") ?? ""} />
       <Field name="customFields" label={copy.customFields}><textarea name="customFields" maxLength={1000}
         defaultValue={selected?.customFields ?? ""} rows={3} /></Field>
@@ -212,7 +219,7 @@ export function ProductModule({id,data,search,timezone,role}: {id:string;data:Da
       <Field name="customFields" label={copy.customFields}><textarea name="customFields" maxLength={1000}
         defaultValue={editingProduct?.customFields ?? ""} rows={3} /></Field>
     </EditPanel>}
-    {editingProduct && !selected && <MonitoringFiles path={path} organizationId={id} parentId={editingProduct.id} kind="product"
+    {editingProduct && !selected && <MonitoringFiles path={path} organizationId={id} parentId={editingProduct.id} kind="product" copy={copy} locale={locale}
       files={data.files.filter(file => file.productId === editingProduct.id)} canUpload={canWrite} canWrite={canWrite} />}
     {search.resultado === "arquivo-invalido" && <p role="alert">{copy.fileError}</p>}
     {canWrite && products.size > 0 && <section className="card panel" id="importacao">
@@ -232,9 +239,9 @@ export function ProductModule({id,data,search,timezone,role}: {id:string;data:Da
     <section className="card panel">
       <h2>{copy.categories}</h2>
       <p>{copy.alertPriority}</p>
-      <p>{copy.standardAlert} · {defaultAlertDays.join(", ")}</p>
+      <p>{copy.standardAlert} · {defaultAlertDays.map(num).join(", ")}</p>
       <DataTable headers={[copy.productFields.category, copy.alerts]} empty={copy.noProducts}
-        rows={data.categories.map(category => ({id:category.name,cells:[category.name,category.alertDays?.join(", ") ?? copy.standardAlert]}))} />
+        rows={data.categories.map(category => ({id:category.name,cells:[category.name,category.alertDays?.map(num).join(", ") ?? copy.standardAlert]}))} />
       {canSettings && <form action={save} className="module-form">
         <input type="hidden" name="action" value="category" />
         <Field name="category-name" label={copy.productFields.category}>
@@ -249,8 +256,8 @@ export function ProductModule({id,data,search,timezone,role}: {id:string;data:Da
   </>;
 }
 
-function MonitoringFiles({path, organizationId, parentId, kind, files, canUpload, canWrite}: {
-  path:string; organizationId:string; parentId:string; kind:"product" | "batch"; files:Data["files"]; canUpload:boolean; canWrite:boolean;
+function MonitoringFiles({path, organizationId, parentId, kind, files, canUpload, canWrite, copy, locale = "pt-BR"}: {
+  path:string; organizationId:string; parentId:string; kind:"product" | "batch"; files:Data["files"]; canUpload:boolean; canWrite:boolean; copy:SectionsCopy["product"]; locale?:Locale;
 }) {
   const title = kind === "product" ? copy.productPhoto : copy.batchFiles;
   return <section className="card panel" id="arquivos">
@@ -258,7 +265,7 @@ function MonitoringFiles({path, organizationId, parentId, kind, files, canUpload
     {!!files.length && <ul>{files.map(file => <li key={file.id}>
       <a href={path + "/arquivos/" + file.id}>{file.name}</a>
       {canWrite && process.env.PRODUCT_LABEL_OCR_ENABLED === "true" && !!process.env.OPENAI_API_KEY && file.mediaType.startsWith("image/")
-        && <LabelReview endpoint={path + "/arquivos/" + file.id + "/leitura"} />}
+        && <LabelReview endpoint={path + "/arquivos/" + file.id + "/leitura"} locale={locale} />}
     </li>)}</ul>}
     {canUpload && <form action={uploadFile.bind(null,organizationId,kind,parentId)} className="module-form">
       <Field name="file" label={title}>
@@ -270,7 +277,7 @@ function MonitoringFiles({path, organizationId, parentId, kind, files, canUpload
   </section>;
 }
 
-function DocumentSelect({label, documents, value}: {label:string; documents:Data["documents"]; value?:string | null}) {
+function DocumentSelect({label, documents, value, copy}: {label:string; documents:Data["documents"]; value?:string | null; copy:SectionsCopy["product"]}) {
   return <Field name="documentId" label={label}>
     <select name="documentId" defaultValue={value ?? ""}>
       <option value="">{copy.noLinkedDocument}</option>
