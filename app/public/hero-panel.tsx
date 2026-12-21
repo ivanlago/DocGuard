@@ -4,6 +4,8 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Mail } from "lucide-react";
+import type { LandingCopy } from "../../i18n/landing";
+import type { Locale } from "../../i18n/locales";
 import {
   formatCopy,
   formatDueInDays,
@@ -28,8 +30,14 @@ function statusClass(dueInDays: number): string {
  * traduzível pelas chaves de landing-copy.ts e com prazos relativos.
  * As abas trocam os exemplos por segmento; os dados são fictícios.
  */
-export function HeroPanel() {
-  const copy = landingCopy.panel;
+export function HeroPanel({
+  locale = "pt-BR",
+  dictionary = landingCopy as LandingCopy,
+}: {
+  locale?: Locale;
+  dictionary?: LandingCopy;
+}) {
+  const copy = dictionary.panel;
   const [segment, setSegment] = useState<HeroSegmentId>("all");
   const items = heroPanelItems.filter((item) =>
     segment === "all" ? item.featured : item.segments.includes(segment),
@@ -66,7 +74,7 @@ export function HeroPanel() {
         <div className="hero-panel-summary">
           <p className="hero-panel-heading">{copy.heading}</p>
           <p className="hero-panel-count">
-            {formatCopy(copy.monitoredItems, { count: formatLandingNumber(heroPanelMonitoredCount) })}
+            {formatCopy(copy.monitoredItems, { count: formatLandingNumber(heroPanelMonitoredCount, locale) })}
           </p>
         </div>
         <ul className="hero-panel-items">
@@ -79,7 +87,7 @@ export function HeroPanel() {
                   <small>{text.owner}</small>
                 </span>
                 <span className={`status ${statusClass(item.dueInDays)}`}>
-                  {formatDueInDays(item.dueInDays)}
+                  {formatDueInDays(item.dueInDays, locale, copy)}
                 </span>
               </li>
             );
@@ -91,9 +99,9 @@ export function HeroPanel() {
       <div className="hero-alert-card">
         <span className="hero-alert-icon"><Mail size={20} aria-hidden="true" /></span>
         <span>
-          <small>{landingCopy.emailAlert.label}</small>
-          <strong>{landingCopy.emailAlert.title}</strong>
-          <small>{landingCopy.emailAlert.text}</small>
+          <small>{dictionary.emailAlert.label}</small>
+          <strong>{dictionary.emailAlert.title}</strong>
+          <small>{dictionary.emailAlert.text}</small>
         </span>
       </div>
     </div>
