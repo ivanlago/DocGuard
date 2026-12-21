@@ -5,18 +5,27 @@ import { TOTP } from "otpauth";
 import { toDataURL } from "qrcode";
 import { getDatabase } from "../../db/client";
 import { findCommercialPlan, registrationPath } from "../../domain/commercial-plans";
-import { safeReturnPath } from "../../domain/return-path";
+import { getAuthCopy, localizedReturnPath, type AuthCopy } from "../../i18n/auth";
+import { localizedPath } from "../../i18n/locales";
+import { preferredLocale } from "../../i18n/server";
 import { beginMfa, readMfaSetup, verifyMfa } from "../../services/mfa";
 import { passkeyOrigin } from "../../services/passkey-config";
 import { currentSessionToken, logout, mfaRequired, readEmailSession, verifiedWorkspaceSession } from "../workspace/session";
 import { CopyButton } from "./copy-button";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Autenticação em duas etapas", robots: { index: false, follow: false } };
+
+export async function generateMetadata() {
+  const locale = await preferredLocale();
+  return { title: getAuthCopy(locale).mfa.metaTitle, robots: { index: false, follow: false } };
+}
 
 async function context(planId?: string, returnTo?: string) {
   const session = await readEmailSession();
-  if (!session) redirect("/login" + (returnTo ? "?retorno=" + returnTo : ""));
+  if (!session) {
+    const locale = await preferredLocale();
+    redirect(localizedPath(locale, "/login") + (returnTo ? "?retorno=" + returnTo : ""));
+  }
   if (!mfaRequired() || await verifiedWorkspaceSession(session.user.id)) {
     redirect(returnTo ?? registrationPath("/workspace", planId));
   }
@@ -50,82 +59,82 @@ async function confirm(planId: string | undefined, returnTo: string | undefined,
   redirect(route(result === "limited" ? "limite" : "invalido"));
 }
 
-function AuthenticatorApps() {
-  return <span><a href="https://support.google.com/accounts/answer/1066447?hl=pt-BR" target="_blank" rel="noreferrer">Google Authenticator</a>
-    {" ou "}<a href="https://support.microsoft.com/pt-br/authenticator/download-microsoft-authenticator" target="_blank" rel="noreferrer">Microsoft Authenticator</a></span>;
+function AuthenticatorApps({ copy }: { copy: AuthCopy["mfa"] }) {
+  return <span><a href={copy.googleAuthenticatorUrl} target="_blank" rel="noreferrer">Google Authenticator</a>
+    {copy.or}<a href={copy.microsoftAuthenticatorUrl} target="_blank" rel="noreferrer">Microsoft Authenticator</a></span>;
 }
 
-async function AuthenticatorSetup({ secret, label }: {
-  secret: string; label: string;
+async function AuthenticatorSetup({ secret, label, copy }: {
+  secret: string; label: string; copy: AuthCopy["mfa"];
 }) {
   const qr = await toDataURL(new TOTP({ secret, issuer: "Expirion", label }).toString(),
     { width: 240, margin: 3, errorCorrectionLevel: "M" });
 
   return <section className="mfa-step" aria-labelledby="mfa-app">
-      <h2 id="mfa-app">1. Escaneie o QR Code</h2>
-      <p>No <AuthenticatorApps />, toque em <strong>Adicionar conta</strong> e escaneie o QR Code. O aplicativo vai mostrar um código de 6 dígitos.</p>
-      <Image className="mfa-qr" src={qr} alt="QR Code para adicionar a conta Expirion ao aplicativo autenticador" width={240} height={240} unoptimized />
+      <h2 id="mfa-app">{copy.step1}</h2>
+      <p>{copy.scanPrefix}<AuthenticatorApps copy={copy} />{copy.scanMiddle}<strong>{copy.addAccount}</strong>{copy.scanSuffix}</p>
+      <Image className="mfa-qr" src={qr} alt={copy.qrAlt} width={240} height={240} unoptimized />
       <details className="mfa-details">
-        <summary>Estou no mesmo celular ou não consigo escanear</summary>
-        <p>No autenticador, escolha inserir a chave manualmente. Use Expirion como nome da conta e, se o aplicativo perguntar, selecione código baseado em tempo.</p>
+        <summary>{copy.cantScan}</summary>
+        <p>{copy.manualKey}</p>
         <p><code className="break-all">{secret}</code></p>
-        <CopyButton value={secret} label="Copiar chave de configuração" />
+        <CopyButton value={secret} label={copy.copySetupKey} copiedLabel={copy.copied} manualLabel={copy.copyManually} />
       </details>
     </section>;
 }
 
-function RecoveryCodes({ recoveryCodes }: { recoveryCodes: string[] }) {
+function RecoveryCodes({ recoveryCodes, copy }: { recoveryCodes: string[]; copy: AuthCopy["mfa"] }) {
   const codes = recoveryCodes.map(code => code.match(/.{4}/g)?.join("-") ?? code);
   return <details className="mfa-details">
-        <summary>Guardar códigos de recuperação antes de entrar</summary>
-        <p>Guarde estes códigos em local seguro. Use um deles se perder acesso ao autenticador. Cada código funciona uma vez e só aparece nesta configuração.</p>
+        <summary>{copy.recoverySummary}</summary>
+        <p>{copy.recoveryText}</p>
         <ul className="mfa-code-list">{codes.map((code) => <li key={code}><code>{code}</code></li>)}</ul>
-        <CopyButton value={codes.join("\n")} label="Copiar códigos de recuperação" />
+        <CopyButton value={codes.join("\n")} label={copy.copyRecoveryCodes} copiedLabel={copy.copied} manualLabel={copy.copyManually} />
       </details>;
 }
 
 export default async function Mfa({ searchParams }: { searchParams: Promise<{ resultado?: string; plano?: string; metodo?: string; retorno?: string }> }) {
-  const { resultado, plano, metodo, retorno } = await searchParams;
+  const [{ resultado, plano, metodo, retorno }, locale] = await Promise.all([searchParams, preferredLocale()]);
+  const copy = getAuthCopy(locale);
   const planId = findCommercialPlan(plano)?.id;
-  const returnTo = safeReturnPath(retorno);
+  const returnTo = localizedReturnPath(retorno, locale);
   const { userId, email, secret } = await context(planId, returnTo);
   const setup = await readMfaSetup(getDatabase(), userId, secret);
   const recovery = setup?.confirmed === true && metodo === "recuperacao";
+  const togglePath = registrationPath("/mfa", planId, recovery ? undefined : { metodo: "recuperacao" });
   return <main className="wrap section"><div className="card access mfa-page">
-    <h1>{setup?.confirmed ? (recovery ? "Entrar com código de recuperação" : "Digite o código do autenticador") : "Proteja seu primeiro acesso"}</h1>
+    <h1>{setup?.confirmed ? (recovery ? copy.mfa.titleRecovery : copy.mfa.titleEnterCode) : copy.mfa.titleProtect}</h1>
     {!setup ? <>
-      <p>Configure o <AuthenticatorApps /> no celular para gerar o código de segurança. Você faz essa configuração uma vez.</p>
-      <form action={start.bind(null, planId, returnTo, false)}><button className="button" type="submit">Mostrar QR Code</button></form>
+      <p>{copy.mfa.configurePrefix}<AuthenticatorApps copy={copy.mfa} />{copy.mfa.configureSuffix}</p>
+      <form action={start.bind(null, planId, returnTo, false)}><button className="button" type="submit">{copy.mfa.showQr}</button></form>
     </> : <>
-      {!setup.confirmed && <AuthenticatorSetup secret={setup.secret} label={email ?? "Sua conta"} />}
+      {!setup.confirmed && <AuthenticatorSetup secret={setup.secret} label={email ?? copy.mfa.accountLabel} copy={copy.mfa} />}
       <section className="mfa-step">
-        {!setup.confirmed && <h2>2. Digite o código do aplicativo</h2>}
-        {setup.confirmed && <p>{recovery
-          ? "Digite um dos códigos de recuperação que você guardou na configuração."
-          : "No aplicativo autenticador, abra Expirion (ou DocGuard, se esse for o nome que aparece) e digite o código de 6 dígitos."}</p>}
-        {resultado === "nova-chave" && <p role="status">Nova chave gerada. Escaneie o novo QR Code e guarde os novos códigos.</p>}
+        {!setup.confirmed && <h2>{copy.mfa.step2}</h2>}
+        {setup.confirmed && <p>{recovery ? copy.mfa.recoveryPrompt : copy.mfa.authenticatorPrompt}</p>}
+        {resultado === "nova-chave" && <p role="status">{copy.mfa.newKey}</p>}
         {resultado && resultado !== "nova-chave" && <p role="alert">{resultado === "limite"
-          ? "Limite de tentativas atingido. Aguarde até 15 minutos." : "Código inválido ou já usado. Confira e tente novamente."}</p>}
+          ? copy.mfa.attemptLimit : copy.mfa.invalidCode}</p>}
         <form action={confirm.bind(null, planId, returnTo, recovery)} className="access-form">
-          <label htmlFor="mfa-code">{recovery ? "Código de recuperação" : "Código de 6 dígitos"}</label>
+          <label htmlFor="mfa-code">{recovery ? copy.mfa.recoveryCodeLabel : copy.mfa.codeLabel}</label>
           <input id="mfa-code" name="code" autoComplete={recovery ? "off" : "one-time-code"}
             inputMode={recovery ? "text" : "numeric"} maxLength={recovery ? 19 : 6}
             pattern={recovery ? undefined : "[0-9]{6}"} required />
-          {!setup.confirmed && <RecoveryCodes recoveryCodes={setup.recoveryCodes} />}
-          <button className="button" type="submit">Confirmar e entrar</button>
+          {!setup.confirmed && <RecoveryCodes recoveryCodes={setup.recoveryCodes} copy={copy.mfa} />}
+          <button className="button" type="submit">{copy.mfa.confirmAndSignIn}</button>
         </form>
-        {setup.confirmed && <Link href={registrationPath("/mfa", planId, recovery ? undefined : { metodo: "recuperacao" })}>
-          {recovery ? "Usar o aplicativo autenticador" : "Usar código de recuperação"}
+        {setup.confirmed && <Link href={togglePath + (returnTo ? (togglePath.includes("?") ? "&" : "?") + "retorno=" + returnTo : "")}>
+          {recovery ? copy.mfa.useAuthenticator : copy.mfa.useRecovery}
         </Link>}
       </section>
-      {!setup.confirmed && <details className="mfa-details"><summary>Compartilhei a chave ou os códigos</summary>
-        <p>Gere outra chave e escaneie o novo QR Code. Ele vem com novos códigos de recuperação.</p>
-        <form action={start.bind(null, planId, returnTo, true)}><button className="quiet-button" type="submit">Gerar nova chave</button></form>
+      {!setup.confirmed && <details className="mfa-details"><summary>{copy.mfa.sharedSummary}</summary>
+        <p>{copy.mfa.sharedText}</p>
+        <form action={start.bind(null, planId, returnTo, true)}><button className="quiet-button" type="submit">{copy.mfa.generateNewKey}</button></form>
       </details>}
     </>}
     {passkeyOrigin() && (setup?.confirmed
-      ? <p className="access-switch">Já cadastrou uma passkey? <Link href="/login">Entrar com passkey</Link>.</p>
-      : <p className="access-switch">Depois de entrar, abra <strong>Passkeys</strong> no painel para usar a digital, o rosto ou o PIN nos próximos acessos.</p>)}
-    <form className="workspace-actions" action={logout}><button className="quiet-button" type="submit">Sair</button></form>
+      ? <p className="access-switch">{copy.mfa.passkeyAlreadyPrefix}<Link href={localizedPath(locale, "/login") + (returnTo ? "?retorno=" + returnTo : "")}>{copy.mfa.signInWithPasskey}</Link>.</p>
+      : <p className="access-switch">{copy.mfa.passkeyLaterPrefix}<strong>{copy.mfa.passkeysName}</strong>{copy.mfa.passkeyLaterSuffix}</p>)}
+    <form className="workspace-actions" action={logout}><button className="quiet-button" type="submit">{copy.common.signOut}</button></form>
   </div></main>;
 }

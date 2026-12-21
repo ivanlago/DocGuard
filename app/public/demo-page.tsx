@@ -1,7 +1,7 @@
 import { Brand } from "./brand";
 import { getLandingCopy } from "../../i18n/landing";
 import { localizedPath, type Locale } from "../../i18n/locales";
-import { formatCopy, formatLandingNumber } from "./landing-copy";
+import { formatCopy, formatLandingNumber, formatPluralDays } from "./landing-copy";
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, CircleAlert, FileCheck, Files, LayoutDashboard, Search } from "lucide-react";
 import { daysBetween, documentStatus } from "../../domain/document-status";
@@ -75,7 +75,7 @@ export async function DemoPage({ locale = "pt-BR", searchParams }: { locale?: Lo
         <section className="card panel" id="documentos"><div className="table-heading"><h2>{resultsView ? copy.filtered : copy.upcomingTitle}</h2><Link href={`${demoPath}?status=upcoming#documentos`}>{copy.viewAllUpcoming}</Link></div>
           <form className="search" action={`${demoPath}#documentos`}><label htmlFor="search">{copy.searchLabel}</label><div><input id="search" name="q" defaultValue={query} placeholder={copy.searchPlaceholder} /><input type="hidden" name="status" value={filter} /><button className="button" type="submit"><Search size={17} /> {copy.search}</button></div></form>
           {displayed.length === 0 ? <p>{copy.noneFound} <Link href={`${demoPath}#documentos`}>{copy.clearFilters}</Link></p> : <div className="table-scroll"><table><thead><tr><th>{copy.columns.document}</th><th>{copy.columns.category}</th><th>{copy.columns.expiry}</th><th>{copy.columns.status}</th></tr></thead>
-            <tbody>{displayed.map((row) => <tr key={titleOf(row)}><th scope="row">{titleOf(row)}</th><td>{copy.groups[row.key].category}</td><td>{formatDate(row.expiry)}</td><td><span className={"status " + row.status}>{row.status === "upcoming" ? formatCopy(copy.statusUpcoming, { days: formatLandingNumber(daysBetween(today, row.expiry), locale) }) : row.status === "valid" ? copy.statusValid : copy.statusExpired}</span></td></tr>)}</tbody>
+            <tbody>{displayed.map((row) => <tr key={titleOf(row)}><th scope="row">{titleOf(row)}</th><td>{copy.groups[row.key].category}</td><td>{formatDate(row.expiry)}</td><td><span className={"status " + row.status}>{row.status === "upcoming" ? formatPluralDays(daysBetween(today, row.expiry), locale, copy.statusUpcoming) : row.status === "valid" ? copy.statusValid : copy.statusExpired}</span></td></tr>)}</tbody>
           </table></div>}
         </section>
       </main>

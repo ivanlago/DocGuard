@@ -16,14 +16,21 @@ async function post(action: string, response?: object) {
   return result;
 }
 
-export function PasskeyButton({ registration = false, returnTo }: { registration?: boolean; returnTo?: string }) {
+export function PasskeyButton({ registration = false, returnTo, labels }: {
+  registration?: boolean;
+  returnTo?: string;
+  labels: {
+    unsupported: string; registerError: string; signInError: string;
+    pending: string; add: string; signIn: string;
+  };
+}) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
   async function activate() {
     if (!window.PublicKeyCredential) {
-      setError("Este navegador não oferece suporte a passkeys. Use outro navegador ou entre por e-mail.");
+      setError(labels.unsupported);
       return;
     }
     setPending(true);
@@ -41,16 +48,14 @@ export function PasskeyButton({ registration = false, returnTo }: { registration
       router.refresh();
       setPending(false);
     } catch {
-      setError(registration
-        ? "Não foi possível cadastrar a passkey. Confira se o dispositivo já está cadastrado ou tente novamente."
-        : "Não foi possível entrar com a passkey. Tente novamente ou solicite um link por e-mail abaixo.");
+      setError(registration ? labels.registerError : labels.signInError);
       setPending(false);
     }
   }
 
   return <>
     <button className="button" type="button" onClick={activate} disabled={pending}>
-      {pending ? "Aguardando confirmação…" : registration ? "Adicionar passkey" : "Entrar com passkey"}
+      {pending ? labels.pending : registration ? labels.add : labels.signIn}
     </button>
     {error && <p role="alert">{error}</p>}
   </>;

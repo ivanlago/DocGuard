@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { formatDueInDays } from "../app/public/landing-copy";
+import { formatDueInDays, formatPluralDays } from "../app/public/landing-copy";
 import { landingDictionaries } from "./landing";
+import { authDictionaries } from "./auth";
+import { workspaceDictionaries } from "./workspace";
+import { sectionsDictionaries } from "./sections";
 import {
   detectRootLocale,
   hreflangAlternates,
@@ -123,5 +126,32 @@ describe("formatos Intl por idioma", () => {
     expect(formatDueInDays(-2, "en", landingDictionaries.en.panel)).toBe("expired 2 days ago");
     expect(formatDueInDays(0, "es", landingDictionaries.es.panel)).toBe("vence hoy");
     expect(formatDueInDays(1, "es", landingDictionaries.es.panel)).toBe("vence dentro de 1 día");
+  });
+
+  it("plural da linha do tempo: 1 dia/day/día no singular", () => {
+    expect(formatPluralDays(1, "pt-BR", landingDictionaries["pt-BR"].howItWorks.timelineUnit)).toBe("1 dia");
+    expect(formatPluralDays(7, "pt-BR", landingDictionaries["pt-BR"].howItWorks.timelineUnit)).toBe("7 dias");
+    expect(formatPluralDays(1, "en", landingDictionaries.en.howItWorks.timelineUnit)).toBe("1 day");
+    expect(formatPluralDays(30, "en", landingDictionaries.en.howItWorks.timelineUnit)).toBe("30 days");
+    expect(formatPluralDays(1, "es", landingDictionaries.es.howItWorks.timelineUnit)).toBe("1 día");
+    expect(formatPluralDays(15, "es", landingDictionaries.es.howItWorks.timelineUnit)).toBe("15 días");
+  });
+});
+
+describe("dicionários do app (auth/workspace/seções)", () => {
+  it.each([
+    ["auth", authDictionaries],
+    ["workspace", workspaceDictionaries],
+    ["sections", sectionsDictionaries],
+  ] as const)("%s: en/es têm as mesmas chaves e placeholders do pt-BR", (_name, dictionaries) => {
+    const pt = collectStrings(dictionaries["pt-BR"]);
+    for (const locale of ["en", "es"] as const) {
+      const dict = collectStrings(dictionaries[locale]);
+      expect([...dict.keys()].sort(), locale).toEqual([...pt.keys()].sort());
+      for (const [key, text] of pt) {
+        expect(placeholders(dict.get(key) ?? ""), `${locale}:${key}`).toEqual(placeholders(text));
+        if (text) expect(dict.get(key), `${locale}:${key}`).toBeTruthy();
+      }
+    }
   });
 });

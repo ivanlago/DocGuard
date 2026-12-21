@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Mail } from "lucide-react";
 import type { LandingCopy } from "../../i18n/landing";
-import type { Locale } from "../../i18n/locales";
+import { localizedPath, type Locale } from "../../i18n/locales";
 import {
   formatCopy,
   formatDueInDays,
@@ -69,7 +69,7 @@ export function HeroPanel({
             <Image src="/brand/expirion-icon.png" width={28} height={28} alt={copy.brandAlt} />
             <span>Expir<span>ion</span></span>
           </span>
-          <Link className="hero-panel-new" href="/cadastro">{copy.newItem}</Link>
+          <Link className="hero-panel-new" href={localizedPath(locale, "/cadastro")}>{copy.newItem}</Link>
         </div>
         <div className="hero-panel-summary">
           <p className="hero-panel-heading">{copy.heading}</p>

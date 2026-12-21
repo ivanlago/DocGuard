@@ -10,6 +10,10 @@ import { can } from "../../domain/permissions";
 import { passkeyOrigin } from "../../services/passkey-config";
 import { logout, requireSession } from "./session";
 import { enabledSocialProviders } from "../../services/social-login";
+import { localeCurrency, localeNames, locales } from "../../i18n/locales";
+import { preferredLocale } from "../../i18n/server";
+import { workspaceCopyFor } from "../../i18n/workspace";
+import { WorkspaceLanguageSwitcher } from "./language-switcher";
 
 export const dynamic = "force-dynamic";
 
@@ -36,44 +40,63 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
     redirect("/workspace/" + organizations[0].id);
   }
 
+  // Sem organização em contexto: cookie do seletor > pt-BR.
+  const locale = await preferredLocale();
+  const copy = workspaceCopyFor(locale);
+  // Nomes de país no idioma da página (domain/ só guarda os códigos ISO).
+  const countryNames = new Intl.DisplayNames(locale, { type: "region" });
+  const collator = new Intl.Collator(locale);
+  const countries = workspaceCountries
+    .map(({ value }) => ({ value, label: countryNames.of(value) ?? value }))
+    .sort((a, b) => collator.compare(a.label, b.label));
+  const timezoneGroupLabel = (label: string) =>
+    copy.home.timezoneGroups[label as keyof typeof copy.home.timezoneGroups] ?? label;
+
   const creating = nova === "1" || allOrganizations.length === 0;
   return <main className="wrap section"><div className="card access">
-    {enabledSocialProviders().length > 0 && <Link href="/conta">Minha conta</Link>}
-    {passkeyOrigin() && <Link href="/passkeys">Gerenciar passkeys</Link>}
+    <div className="workspace-actions">
+      <WorkspaceLanguageSwitcher locale={locale} label={copy.languageLabel} />
+      {enabledSocialProviders().length > 0 && <Link href="/conta">{copy.home.myAccount}</Link>}
+      {passkeyOrigin() && <Link href="/passkeys">{copy.home.managePasskeys}</Link>}
+    </div>
     {creating ? <>
-      {organizations.length > 0 && <Link href="/workspace?empresas=1">← Minhas empresas</Link>}
-      <h1>{organizations.length ? "Criar outro painel" : "Configure seu painel"}</h1>
-      <p className="muted">Use seu nome para gerenciar seus próprios prazos ou o nome da sua empresa para usar com a equipe.</p>
-      {error && <p role="alert">Confira os dados e selecione um país e um fuso horário.</p>}
-      {plan && <p className="access-plan">Plano <strong>{plan.name}</strong> com 14 dias de teste grátis, sem cartão.</p>}
+      {organizations.length > 0 && <Link href="/workspace?empresas=1">{copy.home.backToCompanies}</Link>}
+      <h1>{organizations.length ? copy.home.createAnotherTitle : copy.home.setupTitle}</h1>
+      <p className="muted">{copy.home.setupIntro}</p>
+      {error && <p role="alert">{copy.home.invalidError}</p>}
+      {plan && <p className="access-plan">{copy.home.planPrefix} <strong>{plan.name}</strong> {copy.home.planSuffix}</p>}
       <form action={onboard.bind(null, plan?.id)} className="access-form">
-        <label htmlFor="name">Seu nome ou da sua empresa</label><input id="name" name="name" required minLength={2} maxLength={160} />
-        <label htmlFor="country">País</label><select id="country" name="country" required defaultValue={defaultWorkspaceCountry}>
-          {workspaceCountries.map(({value,label}) => <option value={value} key={value}>{label}</option>)}
+        <label htmlFor="name">{copy.home.nameLabel}</label><input id="name" name="name" required minLength={2} maxLength={160} />
+        <label htmlFor="country">{copy.home.countryLabel}</label><select id="country" name="country" required defaultValue={defaultWorkspaceCountry}>
+          {countries.map(({value,label}) => <option value={value} key={value}>{label}</option>)}
         </select>
-        <label htmlFor="timezone">Fuso horário</label><select id="timezone" name="timezone" required defaultValue={defaultWorkspaceTimezone} aria-describedby="timezone-help">
-          {workspaceTimezoneGroups.filter(group => group.options.length > 0).map(group => <optgroup key={group.label} label={group.label}>
-            {group.options.map(({value,label}) => <option value={value} key={value}>{label}</option>)}
+        <label htmlFor="timezone">{copy.home.timezoneLabel}</label><select id="timezone" name="timezone" required defaultValue={defaultWorkspaceTimezone} aria-describedby="timezone-help">
+          {workspaceTimezoneGroups.filter(group => group.options.length > 0).map(group => <optgroup key={group.label} label={timezoneGroupLabel(group.label)}>
+            {group.options.map(({value,label}) => <option value={value} key={value}>{value === "UTC" ? copy.home.utcLabel : label}</option>)}
           </optgroup>)}
         </select>
-        <small className="muted" id="timezone-help">Escolha sua cidade ou outra com o mesmo horário.</small>
-        <label htmlFor="currency">Moeda</label><select id="currency" name="currency"><option>BRL</option><option>USD</option><option>EUR</option></select>
-        <label htmlFor="locale">Idioma</label><select id="locale" name="locale"><option value="pt-BR">Português (Brasil)</option><option value="en">English</option><option value="es">Español</option></select>
-        <button className="button" type="submit">Criar painel <ArrowRight size={17} aria-hidden="true" /></button>
+        <small className="muted" id="timezone-help">{copy.home.timezoneHelp}</small>
+        {/* Moeda e idioma da organização começam coerentes com o idioma da
+            página (pt-BR→BRL, en→USD, es→EUR), sem impedir a troca. */}
+        <label htmlFor="currency">{copy.home.currencyLabel}</label><select id="currency" name="currency" defaultValue={localeCurrency[locale]}><option>BRL</option><option>USD</option><option>EUR</option></select>
+        <label htmlFor="locale">{copy.home.localeLabel}</label><select id="locale" name="locale" defaultValue={locale}>
+          {locales.map((option) => <option key={option} value={option} lang={option}>{localeNames[option]}</option>)}
+        </select>
+        <button className="button" type="submit">{copy.home.createDashboard} <ArrowRight size={17} aria-hidden="true" /></button>
       </form>
     </> : <>
-      <h1>Minhas empresas</h1>
-      <p className="muted">{organizations.length ? "Escolha a empresa que deseja abrir." : "Você ainda não tem acesso a um painel de empresa."}</p>
+      <h1>{copy.home.myCompanies}</h1>
+      <p className="muted">{organizations.length ? copy.home.chooseCompany : copy.home.noCompanyAccess}</p>
       <div className="organization-choices">
         {organizations.map(({ id, name }) => <Link className="organization-choice" key={id} href={"/workspace/" + id}>
-          <strong>{name}</strong><span>Abrir painel <ArrowRight size={16} /></span>
+          <strong>{name}</strong><span>{copy.home.openDashboard} <ArrowRight size={16} /></span>
         </Link>)}
       </div>
       <div className="workspace-actions">
-        <Link className="button" href="/workspace?nova=1"><Plus size={17} aria-hidden="true" /> Criar painel</Link>
-        <form action={logout}><button className="quiet-button" type="submit">Sair</button></form>
+        <Link className="button" href="/workspace?nova=1"><Plus size={17} aria-hidden="true" /> {copy.home.createDashboard}</Link>
+        <form action={logout}><button className="quiet-button" type="submit">{copy.home.signOut}</button></form>
       </div>
     </>}
-    {creating && <form className="workspace-actions" action={logout}><button className="quiet-button" type="submit">Sair</button></form>}
+    {creating && <form className="workspace-actions" action={logout}><button className="quiet-button" type="submit">{copy.home.signOut}</button></form>}
   </div></main>;
 }

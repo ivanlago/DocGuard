@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import { commercialPlans, formatPlanPrice, registrationPath } from "../../domain/commercial-plans";
 import { getLandingCopy } from "../../i18n/landing";
-import { localeCurrency, type Locale } from "../../i18n/locales";
+import { localeCurrency, localizedPath, type Locale } from "../../i18n/locales";
 import { PublicFooter } from "./footer";
 import { PublicHeader } from "./header";
 import { formatCopy, formatLandingNumber } from "./landing-copy";
@@ -25,7 +25,7 @@ export function PricingPage({ locale = "pt-BR" }: { locale?: Locale }) {
             <li><Check size={17} aria-hidden="true" /> {formatCopy(copy.pricing.members, { count: formatLandingNumber(plan.members, locale) })}</li>
             <li><Check size={17} aria-hidden="true" /> {formatCopy(copy.pricing.documents, { count: formatLandingNumber(plan.documents, locale) })}</li>
           </ul>
-          <Link className="button" href={registrationPath("/cadastro", plan.id)}>{copy.pricing.cta} <ArrowRight size={17} aria-hidden="true" /></Link>
+          <Link className="button" href={localizedPath(locale, registrationPath("/cadastro", plan.id))}>{copy.pricing.cta} <ArrowRight size={17} aria-hidden="true" /></Link>
         </article>)}
       </div>
       <p className="muted pricing-note">{copy.pricingPage.note}</p>
