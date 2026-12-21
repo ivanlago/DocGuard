@@ -52,7 +52,7 @@ export default function DataDeletionPage() {
       <ol>
         <li>
           Escreva para{" "}
-          <a href="mailto:contato@isl.digital?subject=Exclus%C3%A3o%20de%20dados%20do%20Expirion">contato@isl.digital</a>{" "}
+          <a href="mailto:contato@expirion.cloud?subject=Exclus%C3%A3o%20de%20dados%20do%20Expirion">contato@expirion.cloud</a>{" "}
           com o assunto <strong>Exclusão de dados do Expirion</strong>, de preferência a partir do e-mail da
           sua conta.
         </li>

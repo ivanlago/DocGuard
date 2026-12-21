@@ -32,7 +32,7 @@ export default function PrivacyPage() {
         Encarregado pelo tratamento de dados pessoais (DPO): [PREENCHER: nome do encarregado] — canal de
         contato: [PREENCHER: e-mail do encarregado]. Enquanto esse canal não é publicado, pedidos sobre
         privacidade podem ser enviados para{" "}
-        <a href="mailto:contato@isl.digital?subject=Privacidade%20no%20Expirion">contato@isl.digital</a>.
+        <a href="mailto:contato@expirion.cloud?subject=Privacidade%20no%20Expirion">contato@expirion.cloud</a>.
       </p>
 
       <h2>2. Dados que tratamos e para quê</h2>
@@ -213,7 +213,7 @@ export default function PrivacyPage() {
       </ul>
       <p>
         Para exercer esses direitos, escreva para{" "}
-        <a href="mailto:contato@isl.digital?subject=Privacidade%20no%20Expirion">contato@isl.digital</a>.
+        <a href="mailto:contato@expirion.cloud?subject=Privacidade%20no%20Expirion">contato@expirion.cloud</a>.
         Podemos confirmar a sua identidade antes de atender ao pedido, para proteger a sua conta. Para dados
         inseridos pela sua organização, o pedido pode precisar ser tratado pelo responsável por essa
         organização, na condição de controladora; nesse caso, orientaremos você e apoiaremos a organização no
@@ -246,7 +246,7 @@ export default function PrivacyPage() {
       <h2>12. Contato</h2>
       <p>
         Dúvidas ou pedidos sobre privacidade:{" "}
-        <a href="mailto:contato@isl.digital?subject=Privacidade%20no%20Expirion">contato@isl.digital</a>.
+        <a href="mailto:contato@expirion.cloud?subject=Privacidade%20no%20Expirion">contato@expirion.cloud</a>.
         Veja também <Link href="/exclusao-de-dados">como solicitar a exclusão de dados</Link> e os{" "}
         <Link href="/termos">Termos de Uso</Link>.
       </p>
