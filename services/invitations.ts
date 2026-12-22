@@ -3,9 +3,11 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { auditEvents, documents, invitations, memberships, monitoredBatches, organizations, users } from "../db/schema";
 import {
-  can, canChangeMemberRole, canRemoveMember, invitableRoles, roleLabels,
+  can, canChangeMemberRole, canRemoveMember, invitableRoles,
   type InvitableRole, type MemberRole,
 } from "../domain/permissions";
+import { buildInvitationEmail, invitationLink, resolveEmailLocale } from "../i18n/email";
+import type { Locale } from "../i18n/locales";
 import { assertCanAddMember } from "./billing";
 import { loginEmail } from "./email-access";
 import { logger } from "./logger";
@@ -86,6 +88,7 @@ async function audit<T extends PgQueryResultHKT>(
 
 export type CreatedInvitation = {
   invitation: InvitationRow;
+  organizationLocale: string;
   token: string;
   organizationName: string;
 };
@@ -131,7 +134,7 @@ export async function createInvitation<T extends PgQueryResultHKT>(
       invitedById: actorId, expiresAt: expiryFrom(now),
     }).returning();
     await audit(tx, organizationId, actorId, "team.invitation.created", invitation.id);
-    return { invitation, token, organizationName: scope.organization.name };
+    return { invitation, token, organizationName: scope.organization.name, organizationLocale: scope.organization.locale };
   });
 }
 
@@ -162,7 +165,7 @@ export async function resendInvitation<T extends PgQueryResultHKT>(
       expiresAt: expiryFrom(now), updatedAt: now,
     }).where(eq(invitations.id, invitation.id)).returning();
     await audit(tx, organizationId, actorId, "team.invitation.resent", invitation.id);
-    return { invitation: updated, token, organizationName: scope.organization.name };
+    return { invitation: updated, token, organizationName: scope.organization.name, organizationLocale: scope.organization.locale };
   });
 }
 
@@ -377,17 +380,16 @@ export async function transferOwnership<T extends PgQueryResultHKT>(
   });
 }
 
-const escapeHtml = (value: string) => value
-  .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
-  .replaceAll('"', "&quot;");
-
-// E-mail do convite pelo Resend, com o remetente atual (EMAIL_FROM). Retorna
-// false sem lançar quando o envio não está configurado ou falha: o convite
-// continua válido e pode ser reenviado pela tela Equipe.
+// E-mail do convite pelo Resend, com o remetente atual (EMAIL_FROM). Idioma:
+// preferência de quem convida (cookie da sessão) > organizations.locale >
+// pt-BR — o convidado ainda não tem conta nem preferência gravada, e o link
+// abre já na rota desse idioma. Retorna false sem lançar quando o envio não
+// está configurado ou falha: o convite continua válido e pode ser reenviado.
 export async function sendInvitationEmail(
   created: CreatedInvitation,
   env: Record<string, string | undefined> = process.env,
   fetchImpl: typeof fetch = fetch,
+  inviterLocale?: Locale | string | null,
 ): Promise<boolean> {
   const key = env.RESEND_API_KEY;
   const from = env.EMAIL_FROM;
@@ -399,27 +401,15 @@ export async function sendInvitationEmail(
     return false;
   }
   const { invitation, token, organizationName } = created;
-  const link = new URL("/convite/" + token, appUrl).toString();
-  const role = roleLabels[invitation.role];
-  const expires = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long" })
-    .format(invitation.expiresAt);
-  const subject = `Convite para participar de ${organizationName} no Expirion`;
-  const text = [
-    `Você foi convidado para participar de ${organizationName} no Expirion como ${role}.`,
-    "",
-    `Aceite o convite entrando ou criando uma conta com este e-mail (${invitation.email}):`,
-    link,
-    "",
-    `O link é de uso único e expira em ${expires} (${invitationLifetimeDays} dias).`,
-    "Se você não esperava este convite, pode ignorá-lo.",
-  ].join("\n");
-  const html = `<html lang="pt-BR"><body><h1>${escapeHtml(subject)}</h1>`
-    + `<p>Você foi convidado para participar de <strong>${escapeHtml(organizationName)}</strong> `
-    + `no Expirion como <strong>${escapeHtml(role)}</strong>.</p>`
-    + `<p>Aceite o convite entrando ou criando uma conta com este e-mail (${escapeHtml(invitation.email)}):</p>`
-    + `<p><a href="${escapeHtml(link)}">Aceitar convite</a></p>`
-    + `<p>O link é de uso único e expira em ${escapeHtml(expires)} (${invitationLifetimeDays} dias). `
-    + `Se você não esperava este convite, pode ignorá-lo.</p></body></html>`;
+  const locale = resolveEmailLocale(inviterLocale, created.organizationLocale);
+  const { subject, text, html } = buildInvitationEmail(locale, {
+    organizationName,
+    role: invitation.role,
+    email: invitation.email,
+    link: invitationLink(locale, appUrl, token),
+    expiresAt: invitation.expiresAt,
+    lifetimeDays: invitationLifetimeDays,
+  });
   const response = await fetchImpl("https://api.resend.com/emails", {
     method: "POST",
     signal: AbortSignal.timeout(5000),

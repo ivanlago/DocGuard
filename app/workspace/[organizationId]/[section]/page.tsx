@@ -77,7 +77,7 @@ async function teamChanges(organizationId: string, form: FormData) {
         ? await createInvitation(db, user.id, organizationId, { email: form.get("email"), role: form.get("role") })
         : await resendInvitation(db, user.id, organizationId, id("invitationId"));
       if (!created) notFound();
-      const sent = await sendInvitationEmail(created);
+      const sent = await sendInvitationEmail(created, process.env, fetch, await preferredLocale());
       result = sent ? (action === "invite" ? "convidado" : "reenviado") : "convite-sem-email";
     } else if (action === "revoke") {
       if (!await revokeInvitation(db, user.id, organizationId, id("invitationId"))) notFound();

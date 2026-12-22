@@ -1,7 +1,8 @@
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { getDatabase } from "../db/client";
-import { batchNotices, memberships, monitoredBatches, productMonitoring, users } from "../db/schema";
+import { batchNotices, memberships, monitoredBatches, organizations, productMonitoring, users } from "../db/schema";
 import { alertResponsibleRoles } from "../domain/permissions";
+import { buildBatchAlertEmail, resolveEmailLocale } from "../i18n/email";
 import { logger } from "./logger";
 
 export async function sendBatchNoticeMail(db:ReturnType<typeof getDatabase>, now = new Date()) {
@@ -14,13 +15,14 @@ export async function sendBatchNoticeMail(db:ReturnType<typeof getDatabase>, now
     });
     return 0;
   }
-  const pending = await db.select({notice:batchNotices,batch:monitoredBatches,enabled:productMonitoring.enabled,emailAlerts:productMonitoring.emailAlerts})
+  const pending = await db.select({notice:batchNotices,batch:monitoredBatches,enabled:productMonitoring.enabled,emailAlerts:productMonitoring.emailAlerts,organizationLocale:organizations.locale})
     .from(batchNotices).innerJoin(monitoredBatches,and(eq(monitoredBatches.id,batchNotices.batchId),
       eq(monitoredBatches.organizationId,batchNotices.organizationId)))
     .innerJoin(productMonitoring,eq(productMonitoring.organizationId,batchNotices.organizationId))
+    .innerJoin(organizations,eq(organizations.id,batchNotices.organizationId))
     .where(eq(batchNotices.mailState,"pending")).orderBy(asc(batchNotices.createdAt)).limit(12);
   let sent = 0;
-  for (const {notice,batch,enabled,emailAlerts} of pending) {
+  for (const {notice,batch,enabled,emailAlerts,organizationLocale} of pending) {
     const scope = and(eq(batchNotices.id,notice.id),eq(batchNotices.mailState,"pending"));
     const finish = (mailState:"sent" | "failed" | "skipped") => db.update(batchNotices)
       .set({mailState,mailSentAt:mailState === "sent" ? now : null}).where(scope);
@@ -45,11 +47,14 @@ export async function sendBatchNoticeMail(db:ReturnType<typeof getDatabase>, now
       continue;
     }
     const path = `/workspace/${notice.organizationId}/produtos?lote=${batch.id}`;
+    // Job sem sessão: idioma do destinatário é o da organização. Ver i18n/email.ts.
+    const email = buildBatchAlertEmail(resolveEmailLocale(organizationLocale), {
+      overdue: notice.threshold < 0, url: new URL(path,appUrl).toString(),
+    });
     const response = await fetch("https://api.resend.com/emails",{
       method:"POST",signal:AbortSignal.timeout(3000),headers:{Authorization:`Bearer ${key}`,
         "Content-Type":"application/json","Idempotency-Key":`batch-notice/${notice.id}`},
-      body:JSON.stringify({from,to:[recipient.email],subject:notice.threshold < 0 ? "Expirion — lote vencido sem providência" : "Expirion — alerta de validade",
-        text:`Há um alerta de validade no Expirion. Consulte os detalhes com sua conta: ${new URL(path,appUrl)}`}),
+      body:JSON.stringify({from,to:[recipient.email],subject:email.subject,text:email.text}),
     }).catch(() => null);
     if (response?.ok) {
       await finish("sent");

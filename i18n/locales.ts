@@ -21,11 +21,15 @@ export const localeNames: Record<Locale, string> = {
   es: "Español",
 };
 
-/** Moeda de exibição por idioma. Moeda != idioma: é escolha comercial. */
+/**
+ * Moeda de exibição/padrão por idioma. Moeda != idioma: é escolha comercial.
+ * Espanhol em USD (decisão do Ivan, foco LatAm); EUR continua no catálogo
+ * Stripe para uso futuro, só não é mais o padrão do es.
+ */
 export const localeCurrency: Record<Locale, "BRL" | "USD" | "EUR"> = {
   "pt-BR": "BRL",
   en: "USD",
-  es: "EUR",
+  es: "USD",
 };
 
 export function isLocale(value: unknown): value is Locale {

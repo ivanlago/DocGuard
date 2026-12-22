@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { hreflangAlternates, localizedPath, locales } from "../i18n/locales";
 
 const siteUrl = "https://expirion.cloud";
-const publicPaths = ["/", "/precos"] as const;
+const publicPaths = ["/", "/precos", "/termos", "/privacidade", "/exclusao-de-dados"] as const;
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return publicPaths.flatMap((path) =>

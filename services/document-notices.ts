@@ -4,6 +4,7 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { documentNotices, documents, memberships, organizations, users } from "../db/schema";
 import { daysBetween, localDate } from "../domain/document-status";
 import { alertResponsibleRoles } from "../domain/permissions";
+import { buildDocumentAlertEmail, resolveEmailLocale } from "../i18n/email";
 import { logger } from "./logger";
 
 export const defaultDocumentAlertDays = [30, 15, 7, 1, 0];
@@ -48,14 +49,6 @@ export async function recordDocumentNotices<T extends PgQueryResultHKT>(db: PgDa
     });
   }
   return created;
-}
-
-const civil = (value: string) => value.split("-").reverse().join("/");
-
-function situation(remaining: number) {
-  if (remaining < 0) return `vencido há ${-remaining} ${-remaining === 1 ? "dia" : "dias"}`;
-  if (remaining === 0) return "vence hoje";
-  return `vence em ${remaining} ${remaining === 1 ? "dia" : "dias"}`;
 }
 
 export async function sendDocumentNoticeMail<T extends PgQueryResultHKT>(db: PgDatabase<T>, now = new Date()) {
@@ -116,18 +109,20 @@ export async function sendDocumentNoticeMail<T extends PgQueryResultHKT>(db: PgD
   for (const group of groups.values()) {
     const today = localDate(now, group.organization.timezone);
     const items = [...group.items].sort((a, b) => a.expiryDate.localeCompare(b.expiryDate) || a.title.localeCompare(b.title));
-    const lines = items.map(item =>
-      `- ${item.title} — validade ${civil(item.expiryDate)} (${situation(daysBetween(today, item.expiryDate))})`);
     const path = `/workspace/${group.organization.id}/vencimentos`;
+    // Job sem sessão: idioma do destinatário é o da organização (cookie de
+    // preferência pessoal não existe aqui). Ver i18n/email.ts.
+    const email = buildDocumentAlertEmail(resolveEmailLocale(group.organization.locale), {
+      organizationName: group.organization.name,
+      items: items.map(item => ({ title: item.title, expiryDate: item.expiryDate,
+        remainingDays: daysBetween(today, item.expiryDate) })),
+      url: new URL(path, appUrl).toString(),
+    });
     const idempotency = createHash("sha256").update(items.map(item => item.noticeId).sort().join(",")).digest("hex");
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST", signal: AbortSignal.timeout(3000), headers: { Authorization: `Bearer ${key}`,
         "Content-Type": "application/json", "Idempotency-Key": `document-notices/${idempotency}` },
-      body: JSON.stringify({ from, to: [group.email],
-        subject: items.length === 1 ? "Expirion — alerta de vencimento de documento"
-          : `Expirion — ${items.length} documentos com vencimento próximo`,
-        text: [`Há alertas de vencimento de documentos em ${group.organization.name}:`, "", ...lines, "",
-          `Consulte os detalhes com sua conta: ${new URL(path, appUrl)}`].join("\n") }),
+      body: JSON.stringify({ from, to: [group.email], subject: email.subject, text: email.text }),
     }).catch(() => null);
     const ids = items.map(item => item.noticeId);
     if (response?.ok) {
