@@ -216,3 +216,9 @@
 - Workspace inteiro traduzido (home/onboarding, dashboard, navegação, documentos, vencimentos, calendário, entidades, solicitações, contratos, produtos/lotes com leitura assistida de rótulo, relatórios, auditoria, configurações/equipe/assinatura/alertas) com dicionários tipados `i18n/auth.ts`, `i18n/workspace.ts`, `i18n/sections.ts` e testes de chaves/placeholders.
 - Preferência de idioma: cookie `expirion-locale` (seletor no app/páginas públicas) > `organizations.locale` > pt-BR. Sem migração nova; persistência por usuário no banco fica para a tela de preferências da conta.
 - Pendente na Onda 1: revisão humana en/es, decisão ES LatAm (USD/EUR), e-mails no idioma do destinatário, `locale` na Stripe, termos/privacidade traduzidos com revisão jurídica e `<html lang>` no servidor.
+
+## Tela de acesso redesenhada (login/cadastro)
+
+- Nova tela de login/sign up nos 3 idiomas (pt-BR raiz, `/en`, `/es`): painel lateral da marca (cores do hero), abas Entrar/Criar conta preservando idioma, plano e retorno de convite, formulário e-mail + senha visível com mostrar/ocultar senha, login com Google, envio de código por e-mail a partir da própria tela (e-mail compartilhado entre os formulários) e botões Facebook/Microsoft apenas como espaço reservado desabilitado ("Em breve") — sem ativar login social novo.
+- Login com senha e envio de código reutilizam as regras existentes (`enterWithPassword`/`issueEmailCode`); cadastro segue confirmando o e-mail por código, com senha definível depois. Erros traduzidos via `i18n/auth.ts`.
+- Validação: eslint e `tsc --noEmit` limpos; testes de i18n e de banco verdes isolados (flake de timeout PGlite nesta VM na suíte completa); `next build --webpack` OK; smoke 200 em `/login`, `/en/login`, `/es/login`, `/cadastro`, `/en/cadastro`, `/es/cadastro` com Google/Facebook/Microsoft e campo de senha presentes.

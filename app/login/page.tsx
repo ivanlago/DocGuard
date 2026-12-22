@@ -9,7 +9,7 @@ export async function generateMetadata() {
   return { title: getAuthCopy(locale).access.metaLoginTitle };
 }
 
-export default async function Login({ searchParams }: { searchParams: Promise<{ error?: string; retorno?: string }> }) {
-  const [{ error, retorno }, locale] = await Promise.all([searchParams, preferredLocale()]);
-  return <AccessForm mode="login" error={error} returnTo={localizedReturnPath(retorno, locale)} locale={locale} />;
+export default async function Login({ searchParams }: { searchParams: Promise<{ plano?: string; error?: string; retorno?: string }> }) {
+  const [{ plano, error, retorno }, locale] = await Promise.all([searchParams, preferredLocale()]);
+  return <AccessForm mode="login" planId={plano} error={error} returnTo={localizedReturnPath(retorno, locale)} locale={locale} />;
 }
