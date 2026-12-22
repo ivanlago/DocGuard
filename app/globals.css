@@ -317,9 +317,12 @@ td select{min-height:39px;border:1px solid #94a3b8;border-radius:8px;background:
 .auth-credentials input{width:100%;min-height:48px;padding:11px 13px;border-radius:11px;font:inherit}
 .auth-credentials input:focus{border-color:var(--teal);outline:3px solid #0d948833;outline-offset:0}
 .auth-password{position:relative}
-.auth-password input{padding-inline-end:118px}
-.auth-password-toggle{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);padding:7px 10px;border:0;border-radius:8px;background:transparent;color:var(--teal);font:inherit;font-size:.86rem;font-weight:650;cursor:pointer}
+.auth-password input{padding-inline-end:52px;margin-bottom:0}
+.auth-password input::-ms-reveal,.auth-password input::-ms-clear{display:none}
+.auth-password-toggle{position:absolute;inset-inline-end:4px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;min-width:40px;min-height:40px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--teal);cursor:pointer}
+.auth-password-toggle svg{width:20px;height:20px;flex:none}
 .auth-password-toggle:hover{background:#f0fdfa}
+.auth-password-toggle:focus-visible{outline:3px solid #0d948866;outline-offset:1px}
 .auth-submit{width:100%;min-height:50px;margin-top:8px;font-size:1.02rem}
 .auth-forgot{margin:2px 0 0;text-align:end;font-size:.92rem}
 .auth-hint{color:var(--muted);font-size:.92rem;margin:0}

@@ -77,9 +77,24 @@ export function AccessCredentials({ mode, labels, forgotHref, passwordAction, co
             className="auth-password-toggle"
             aria-pressed={showPassword}
             aria-controls="access-password"
+            aria-label={showPassword ? labels.hidePassword : labels.showPassword}
+            title={showPassword ? labels.hidePassword : labels.showPassword}
             onClick={() => setShowPassword((value) => !value)}
           >
-            {showPassword ? labels.hidePassword : labels.showPassword}
+            <svg
+              aria-hidden="true"
+              focusable="false"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+              <circle cx="12" cy="12" r="3" />
+              {showPassword ? <path d="m4 4 16 16" /> : null}
+            </svg>
           </button>
         </div>
         <button className="button auth-submit" type="submit">{labels.signIn}</button>
