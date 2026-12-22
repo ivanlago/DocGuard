@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getLandingCopy } from "./landing";
+import { getLegalCopy, legalPaths, type LegalDocId } from "./legal";
 import { hreflangAlternates, localizedPath, type Locale } from "./locales";
 
 /** Metadata pública com canonical + hreflang por idioma. */
@@ -32,5 +33,16 @@ export function pricingMetadata(locale: Locale): Metadata {
     "/precos",
     `${copy.pricingPage.metaTitle} | Expirion`,
     copy.pricingPage.metaDescription,
+  );
+}
+
+/** Metadata das páginas legais (Termos/Privacidade/Exclusão de dados). */
+export function legalMetadata(locale: Locale, doc: LegalDocId): Metadata {
+  const copy = getLegalCopy(locale)[doc];
+  return publicMetadata(
+    locale,
+    legalPaths[doc],
+    `${copy.metaTitle} | Expirion`,
+    copy.metaDescription,
   );
 }
