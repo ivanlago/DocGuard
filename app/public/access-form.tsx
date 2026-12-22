@@ -205,7 +205,10 @@ export function AccessForm({ mode, planId, error, returnTo, locale = "pt-BR" }: 
         <p>{copy.access.asideText}</p>
       </section>
       <div className="card access auth-card">
-        <Link className="auth-home" href={localizedPath(locale, signup && plan ? "/precos" : "/")}>← {signup && plan ? copy.access.viewPlans : copy.common.home}</Link>
+        <div className="auth-topbar">
+          <Link className="auth-home" href={localizedPath(locale, signup && plan ? "/precos" : "/")}>← {signup && plan ? copy.access.viewPlans : copy.common.home}</Link>
+          <LanguageSelector locale={locale} path={selectorPath} label={copy.common.languageLabel} />
+        </div>
         <h1>{signup ? copy.access.signupTitle : copy.access.loginTitle}</h1>
         <nav className="auth-tabs" aria-label={copy.access.loginTitle}>
           <Link href={accessPath(locale, "login", plan?.id, returnTo)} aria-current={!signup ? "page" : undefined}>{copy.common.signIn}</Link>
@@ -276,9 +279,6 @@ export function AccessForm({ mode, planId, error, returnTo, locale = "pt-BR" }: 
         <p className="access-switch">{signup ? copy.access.alreadyHaveAccount : copy.access.noAccountYet}
           <Link href={accessPath(locale, signup ? "login" : "cadastro", plan?.id, returnTo)}>{signup ? copy.common.signIn : copy.common.createAccount}</Link>
         </p>
-        <div className="auth-language">
-          <LanguageSelector locale={locale} path={selectorPath} label={copy.common.languageLabel} />
-        </div>
       </div>
     </div>
   </main>;
