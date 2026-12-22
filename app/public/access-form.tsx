@@ -275,7 +275,7 @@ export function AccessForm({ mode, planId, error, returnTo, locale = "pt-BR" }: 
             <PasskeyButton returnTo={returnTo} labels={copy.passkeys.button} />
           </section>}
         </> : <><p>{copy.access.emailNotConfigured}</p><Link className="button" href={localizedPath(locale, "/demo")}>{copy.access.openDemo}</Link></>}
-        {signup && <p className="muted auth-terms">{copy.access.termsPrefix}<Link href="/termos">{copy.access.terms}</Link>{copy.access.termsMiddle}<Link href="/privacidade">{copy.access.privacy}</Link>{copy.access.termsSuffix}</p>}
+        {signup && <p className="muted auth-terms">{copy.access.termsPrefix}<Link href={localizedPath(locale, "/termos")}>{copy.access.terms}</Link>{copy.access.termsMiddle}<Link href={localizedPath(locale, "/privacidade")}>{copy.access.privacy}</Link>{copy.access.termsSuffix}</p>}
         <p className="access-switch">{signup ? copy.access.alreadyHaveAccount : copy.access.noAccountYet}
           <Link href={accessPath(locale, signup ? "login" : "cadastro", plan?.id, returnTo)}>{signup ? copy.common.signIn : copy.common.createAccount}</Link>
         </p>

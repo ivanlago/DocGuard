@@ -6,6 +6,8 @@ import type { BillingCurrency, CommercialPlanId } from "../domain/commercial-pla
 import { hasProviderSubscription } from "../domain/billing";
 import { rolesWith } from "../domain/permissions";
 import { readSubscription, snapshotOf, stripePriceId } from "./billing";
+import { resolveEmailLocale } from "../i18n/email";
+import type { Locale } from "../i18n/locales";
 import { logger } from "./logger";
 
 export class BillingConfigError extends Error {}
@@ -21,6 +23,17 @@ export function getStripe(env: Record<string, string | undefined> = process.env)
   if (!key) throw new BillingConfigError("STRIPE_SECRET_KEY não configurada.");
   client ??= new Stripe(key);
   return client;
+}
+
+/** Locale da Stripe por idioma do Expirion (Checkout e Billing Portal). */
+export const stripeLocales: Record<Locale, "pt-BR" | "en" | "es"> = {
+  "pt-BR": "pt-BR",
+  en: "en",
+  es: "es",
+};
+
+export function stripeLocale(locale: Locale | string | null | undefined, fallback?: string | null) {
+  return stripeLocales[resolveEmailLocale(locale, fallback)];
 }
 
 export type StripeBillingClient = Pick<Stripe, "customers" | "checkout" | "billingPortal">;
@@ -72,6 +85,7 @@ export function checkoutIdempotencyKey(
 export async function createCheckoutSession<T extends PgQueryResultHKT>(
   db: PgDatabase<T>, actorId: string, organizationId: string, planId: CommercialPlanId,
   stripe: StripeBillingClient = getStripe(), env: Record<string, string | undefined> = process.env, now = new Date(),
+  locale?: Locale | string | null,
 ): Promise<CheckoutResult | null> {
   const scope = await billingOrganization(db, actorId, organizationId);
   if (!scope) return null;
@@ -86,6 +100,7 @@ export async function createCheckoutSession<T extends PgQueryResultHKT>(
       const portal = await stripe.billingPortal.sessions.create({
         customer: existing.providerCustomerId,
         return_url: settings + "#assinatura",
+        locale: stripeLocale(locale, scope.organization.locale),
       });
       if (portal.url) return { kind: "portal", url: portal.url };
     }
@@ -117,6 +132,7 @@ export async function createCheckoutSession<T extends PgQueryResultHKT>(
 
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
+    locale: stripeLocale(locale, scope.organization.locale),
     customer: customerId,
     client_reference_id: organizationId,
     line_items: [{ price: priceId, quantity: 1 }],
@@ -145,6 +161,7 @@ export async function createCheckoutSession<T extends PgQueryResultHKT>(
 export async function createPortalSession<T extends PgQueryResultHKT>(
   db: PgDatabase<T>, actorId: string, organizationId: string,
   stripe: StripeBillingClient = getStripe(), env: Record<string, string | undefined> = process.env,
+  locale?: Locale | string | null,
 ) {
   const scope = await billingOrganization(db, actorId, organizationId);
   if (!scope) return null;
@@ -153,6 +170,7 @@ export async function createPortalSession<T extends PgQueryResultHKT>(
   const session = await stripe.billingPortal.sessions.create({
     customer: existing.providerCustomerId,
     return_url: appOrigin(env) + "/workspace/" + organizationId + "/configuracoes#assinatura",
+    locale: stripeLocale(locale, scope.organization.locale),
   });
   logger.info("billing.portal_created", { organizationId });
   return session.url;

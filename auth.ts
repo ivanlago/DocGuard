@@ -15,6 +15,8 @@ import { isSocialProvider, socialCredentials } from "./services/social-login";
 import { readMfaSession } from "./services/mfa";
 import { emailCodeEnabled } from "./services/email-access";
 import { logger } from "./services/logger";
+import { buildAccessLinkEmail, resolveEmailLocale } from "./i18n/email";
+import { localeCookieName } from "./i18n/locales";
 
 declare module "next-auth" {
   interface Session {
@@ -61,11 +63,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth((request) => {
   });
   function emailProvider(id: string) {
     const signup = id === signupProvider;
-    const label = signup ? "Confirmar cadastro" : "Entrar no Expirion";
-    const subject = signup ? "Confirme seu cadastro no Expirion" : "Seu link de acesso ao Expirion";
-    const intro = signup ? "Confirme seu e-mail para continuar o cadastro." : "Abra o link para continuar o acesso à sua conta.";
-    const expiry = "O link é de uso único e expira em 15 minutos.";
-    const footer = "Se você não solicitou este e-mail, pode ignorá-lo.";
+    // Idioma do link de acesso: cookie da requisição que pediu o link
+    // (mesma fonte do código por e-mail), fallback pt-BR.
+    const locale = resolveEmailLocale(request?.cookies.get(localeCookieName)?.value);
+    const { label } = buildAccessLinkEmail(locale, { signup, url: "" });
     return {
       ...Resend({ apiKey: process.env.RESEND_API_KEY, from: process.env.EMAIL_FROM, maxAge: 15 * 60 }),
       id,
@@ -76,14 +77,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth((request) => {
       },
       async sendVerificationRequest({ identifier, url }: { identifier: string; url: string }) {
         await reserveLoginEmail(database, identifier, authSecret);
-        const href = url.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+        const email = buildAccessLinkEmail(locale, { signup, url });
         const response = await fetch("https://api.resend.com/emails", {
           method: "POST",
           headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
           body: JSON.stringify({
-            from: process.env.EMAIL_FROM, to: identifier, subject,
-            text: [intro, url, expiry, footer].join("\n\n"),
-            html: `<html lang="pt-BR"><body><h1>${subject}</h1><p>${intro}</p><p><a href="${href}">${label}</a></p><p>${expiry}</p><p>${footer}</p></body></html>`,
+            from: process.env.EMAIL_FROM, to: identifier,
+            subject: email.subject, text: email.text, html: email.html,
           }),
         });
         if (!response.ok) {
