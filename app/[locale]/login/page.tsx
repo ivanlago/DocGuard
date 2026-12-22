@@ -14,12 +14,12 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 
 export default async function LocalizedLogin({ params, searchParams }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ error?: string; retorno?: string }>;
+  searchParams: Promise<{ plano?: string; error?: string; retorno?: string }>;
 }) {
-  const [{ locale }, { error, retorno }] = await Promise.all([params, searchParams]);
+  const [{ locale }, { plano, error, retorno }] = await Promise.all([params, searchParams]);
   if (!isPrefixedLocale(locale)) notFound();
   return <>
     <LocaleCookie locale={locale} />
-    <AccessForm mode="login" error={error} returnTo={localizedReturnPath(retorno, locale)} locale={locale} />
+    <AccessForm mode="login" planId={plano} error={error} returnTo={localizedReturnPath(retorno, locale)} locale={locale} />
   </>;
 }
