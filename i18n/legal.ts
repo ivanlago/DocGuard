@@ -55,7 +55,7 @@ const ptBR = {
     blocks: [
       {
         p: [
-          "Estes Termos de Uso regulam o acesso e o uso do Expirion, serviço de acompanhamento de vencimentos operado pela ISL Desenvolvimento e Tecnologia (ISL Digital), CNPJ [PREENCHER: CNPJ], com sede em [PREENCHER: endereço completo da sede], contato ",
+          "Estes Termos de Uso regulam o acesso e o uso do Expirion, serviço de acompanhamento de vencimentos operado por 50.948.214 Ivan Silva Lago (ISL Desenvolvimento e Tecnologia), CNPJ 50.948.214/0001-62, com sede em Salvador/BA, contato ",
           { emailSubject: "Termos de Uso do Expirion" },
           ". Ao criar uma conta, aceitar um convite de equipe ou usar o serviço, você concorda com estes Termos e com a ",
           { id: "privacy", text: "Política de Privacidade" },
@@ -220,7 +220,7 @@ const ptBR = {
         p: [
           "O suporte é prestado pelo e-mail ",
           { emailSubject: "Suporte Expirion" },
-          ". [PREENCHER: horário de atendimento e prazo alvo de primeira resposta, se forem assumidos.]",
+          ".",
         ],
       },
       { h2: "10. Propriedade intelectual" },
@@ -273,7 +273,7 @@ const ptBR = {
       { h2: "15. Lei aplicável e foro" },
       {
         p: [
-          "Estes Termos são regidos pela legislação brasileira. Fica eleito o foro da comarca de [PREENCHER: comarca da sede] para dirimir controvérsias, ressalvado o foro que a legislação aplicável assegure ao consumidor ou a outra parte protegida. Comunicações formais podem ser enviadas para ",
+          "Estes Termos são regidos pela legislação brasileira. Fica eleito o foro da comarca de Salvador/BA para dirimir controvérsias, ressalvado o foro que a legislação aplicável assegure ao consumidor ou a outra parte protegida. Comunicações formais podem ser enviadas para ",
           { emailSubject: "Termos de Uso do Expirion" },
           ".",
         ],
@@ -299,7 +299,7 @@ const ptBR = {
     blocks: [
       {
         p: [
-          "O Expirion é operado pela ISL Desenvolvimento e Tecnologia (ISL Digital), CNPJ [PREENCHER: CNPJ], com sede em [PREENCHER: endereço completo da sede]. Esta política explica, conforme a Lei Geral de Proteção de Dados Pessoais (Lei nº 13.709/2018 — LGPD), quais dados pessoais tratamos no site e no serviço, para quê, com quem eles são compartilhados e quais são os seus direitos. Ela deve ser lida junto com os ",
+          "O Expirion é operado por 50.948.214 Ivan Silva Lago (ISL Desenvolvimento e Tecnologia), CNPJ 50.948.214/0001-62, com sede em Salvador/BA. Esta política explica, conforme a Lei Geral de Proteção de Dados Pessoais (Lei nº 13.709/2018 — LGPD), quais dados pessoais tratamos no site e no serviço, para quê, com quem eles são compartilhados e quais são os seus direitos. Ela deve ser lida junto com os ",
           { id: "terms", text: "Termos de Uso" },
           ".",
         ],
@@ -316,7 +316,7 @@ const ptBR = {
       },
       {
         p: [
-          "Encarregado pelo tratamento de dados pessoais (DPO): [PREENCHER: nome do encarregado] — canal de contato: [PREENCHER: e-mail do encarregado]. Enquanto esse canal não é publicado, pedidos sobre privacidade podem ser enviados para ",
+          "Encarregado pelo tratamento de dados pessoais (DPO): Ivan Silva Lago — canal de contato: ",
           { emailSubject: "Privacidade no Expirion" },
           ".",
         ],
@@ -685,7 +685,7 @@ const en: LegalCopy = {
     blocks: [
       {
         p: [
-          "These Terms of Use govern access to and use of Expirion, an expiry-tracking service operated by ISL Desenvolvimento e Tecnologia (ISL Digital), CNPJ [TO COMPLETE: CNPJ (Brazilian company registration number)], headquartered at [TO COMPLETE: full registered office address], contact ",
+          "These Terms of Use govern access to and use of Expirion, an expiry-tracking service operated by 50.948.214 Ivan Silva Lago (ISL Desenvolvimento e Tecnologia), CNPJ 50.948.214/0001-62, headquartered in Salvador, Bahia, Brazil, contact ",
           { emailSubject: "Expirion Terms of Use" },
           ". By creating an account, accepting a team invitation or using the service, you agree to these Terms and to the ",
           { id: "privacy", text: "Privacy Policy" },
@@ -850,7 +850,7 @@ const en: LegalCopy = {
         p: [
           "Support is provided by email at ",
           { emailSubject: "Expirion Support" },
-          ". [TO COMPLETE: support hours and target first-response time, if any are committed to.]",
+          ".",
         ],
       },
       { h2: "10. Intellectual property" },
@@ -903,7 +903,7 @@ const en: LegalCopy = {
       { h2: "15. Governing law and venue" },
       {
         p: [
-          "These Terms are governed by Brazilian law. The courts of the judicial district (comarca) of [TO COMPLETE: judicial district (comarca) of the registered office] are elected to resolve disputes, except for any venue that applicable law guarantees to the consumer or another protected party. Formal communications may be sent to ",
+          "These Terms are governed by Brazilian law. The courts of the judicial district (comarca) of Salvador, Bahia, Brazil are elected to resolve disputes, except for any venue that applicable law guarantees to the consumer or another protected party. Formal communications may be sent to ",
           { emailSubject: "Expirion Terms of Use" },
           ".",
         ],
@@ -929,7 +929,7 @@ const en: LegalCopy = {
     blocks: [
       {
         p: [
-          "Expirion is operated by ISL Desenvolvimento e Tecnologia (ISL Digital), CNPJ [TO COMPLETE: CNPJ (Brazilian company registration number)], headquartered at [TO COMPLETE: full registered office address]. This policy explains, in accordance with the Brazilian General Data Protection Law (Law No. 13,709/2018 — LGPD), what personal data we process on the website and in the service, for what purposes, with whom it is shared and what your rights are. It should be read together with the ",
+          "Expirion is operated by 50.948.214 Ivan Silva Lago (ISL Desenvolvimento e Tecnologia), CNPJ 50.948.214/0001-62, headquartered in Salvador, Bahia, Brazil. This policy explains, in accordance with the Brazilian General Data Protection Law (Law No. 13,709/2018 — LGPD), what personal data we process on the website and in the service, for what purposes, with whom it is shared and what your rights are. It should be read together with the ",
           { id: "terms", text: "Terms of Use" },
           ".",
         ],
@@ -946,7 +946,7 @@ const en: LegalCopy = {
       },
       {
         p: [
-          "Data protection officer (DPO): [TO COMPLETE: name of the data protection officer] — contact channel: [TO COMPLETE: data protection officer's email]. Until that channel is published, privacy requests may be sent to ",
+          "Data protection officer (DPO): Ivan Silva Lago — contact channel: ",
           { emailSubject: "Privacy at Expirion" },
           ".",
         ],
@@ -1319,7 +1319,7 @@ const es: LegalCopy = {
     blocks: [
       {
         p: [
-          "Estos Términos de Uso regulan el acceso y el uso de Expirion, servicio de seguimiento de vencimientos operado por ISL Desenvolvimento e Tecnologia (ISL Digital), CNPJ [COMPLETAR: CNPJ (registro de empresa en Brasil)], con sede en [COMPLETAR: dirección completa de la sede], contacto ",
+          "Estos Términos de Uso regulan el acceso y el uso de Expirion, servicio de seguimiento de vencimientos operado por 50.948.214 Ivan Silva Lago (ISL Desenvolvimento e Tecnologia), CNPJ 50.948.214/0001-62, con sede en Salvador, Bahía, Brasil, contacto ",
           { emailSubject: "Términos de Uso de Expirion" },
           ". Al crear una cuenta, aceptar una invitación de equipo o usar el servicio, aceptas estos Términos y la ",
           { id: "privacy", text: "Política de Privacidad" },
@@ -1484,7 +1484,7 @@ const es: LegalCopy = {
         p: [
           "El soporte se presta por correo electrónico en ",
           { emailSubject: "Soporte de Expirion" },
-          ". [COMPLETAR: horario de atención y plazo objetivo de primera respuesta, si se asumen.]",
+          ".",
         ],
       },
       { h2: "10. Propiedad intelectual" },
@@ -1537,7 +1537,7 @@ const es: LegalCopy = {
       { h2: "15. Ley aplicable y foro" },
       {
         p: [
-          "Estos Términos se rigen por la legislación brasileña. Se elige el foro de la comarca (distrito judicial) de [COMPLETAR: comarca (distrito judicial) de la sede] para dirimir controversias, salvo el foro que la legislación aplicable garantice al consumidor u otra parte protegida. Las comunicaciones formales pueden enviarse a ",
+          "Estos Términos se rigen por la legislación brasileña. Se elige el foro de la comarca (distrito judicial) de Salvador, Bahía, Brasil para dirimir controversias, salvo el foro que la legislación aplicable garantice al consumidor u otra parte protegida. Las comunicaciones formales pueden enviarse a ",
           { emailSubject: "Términos de Uso de Expirion" },
           ".",
         ],
@@ -1563,7 +1563,7 @@ const es: LegalCopy = {
     blocks: [
       {
         p: [
-          "Expirion es operado por ISL Desenvolvimento e Tecnologia (ISL Digital), CNPJ [COMPLETAR: CNPJ (registro de empresa en Brasil)], con sede en [COMPLETAR: dirección completa de la sede]. Esta política explica, conforme a la Ley General de Protección de Datos Personales de Brasil (Ley n.º 13.709/2018 — LGPD), qué datos personales tratamos en el sitio y en el servicio, para qué, con quién se comparten y cuáles son tus derechos. Debe leerse junto con los ",
+          "Expirion es operado por 50.948.214 Ivan Silva Lago (ISL Desenvolvimento e Tecnologia), CNPJ 50.948.214/0001-62, con sede en Salvador, Bahía, Brasil. Esta política explica, conforme a la Ley General de Protección de Datos Personales de Brasil (Ley n.º 13.709/2018 — LGPD), qué datos personales tratamos en el sitio y en el servicio, para qué, con quién se comparten y cuáles son tus derechos. Debe leerse junto con los ",
           { id: "terms", text: "Términos de Uso" },
           ".",
         ],
@@ -1580,7 +1580,7 @@ const es: LegalCopy = {
       },
       {
         p: [
-          "Encargado del tratamiento de datos personales (DPO): [COMPLETAR: nombre del encargado] — canal de contacto: [COMPLETAR: correo electrónico del encargado]. Mientras ese canal no se publique, las solicitudes sobre privacidad pueden enviarse a ",
+          "Encargado del tratamiento de datos personales (DPO): Ivan Silva Lago — canal de contacto: ",
           { emailSubject: "Privacidad en Expirion" },
           ".",
         ],

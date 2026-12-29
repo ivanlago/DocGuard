@@ -10,10 +10,10 @@ legais como definitivos. Criada em 20/12/2026, junto com a atualização de `app
 
 ## 1. Dados da empresa (preencher nos textos)
 
-- [ ] CNPJ da ISL Desenvolvimento e Tecnologia (ISL Digital) que opera e fatura o Expirion.
-- [ ] Endereço completo da sede e comarca para a cláusula de foro dos Termos.
-- [ ] Confirmar a razão social exata que deve aparecer nos textos e nas faturas/notas.
-- [ ] Definir e publicar o encarregado pelo tratamento de dados pessoais (DPO): nome e e-mail de contato.
+- [x] CNPJ publicado nos textos em 29/12/2026: 50.948.214/0001-62 (MEI, nome fantasia ISL Desenvolvimento e Tecnologia).
+- [x] Sede publicada só como Salvador/BA por decisão do Ivan em 29/12/2026 (endereço completo não exposto); foro da comarca de Salvador/BA.
+- [x] Nome empresarial nos textos: 50.948.214 Ivan Silva Lago (ISL Desenvolvimento e Tecnologia). Confirmar com contador o uso em faturas/notas e o CNAE para software/SaaS.
+- [x] DPO publicado em 29/12/2026: Ivan Silva Lago, canal contato@expirion.cloud (qualquer contato pelo mesmo e-mail).
       Avaliar com advogado se a ISL se enquadra em hipótese de dispensa de DPO (agente de tratamento de
       pequeno porte) e, mesmo se dispensada, se mantém um canal de privacidade nomeado.
 
@@ -32,7 +32,7 @@ legais como definitivos. Criada em 20/12/2026, junto com a atualização de `app
 - [ ] Confirmar os prazos assumidos na página de exclusão (confirmação em 5 dias úteis; conclusão ou
       resposta fundamentada em 15 dias corridos) e se a operação consegue cumpri-los.
 - [ ] Definir prazo real do ciclo de backups (Neon/Vercel) e preencher nas páginas de privacidade e exclusão.
-- [ ] Decidir horário de suporte e prazo alvo de resposta, se forem assumidos nos Termos.
+- [x] Suporte sem horário assumido nos Termos (decisão de 29/12/2026); contato pelo contato@expirion.cloud.
 - [ ] Avaliar a necessidade de registro de aceitação dos Termos (versão aceita, data, usuário) no cadastro
       e de aviso/reaceite quando os Termos mudarem de forma relevante.
 - [ ] Verificar exigências dos provedores de login social (Google/Microsoft/Facebook) quanto a URLs de
