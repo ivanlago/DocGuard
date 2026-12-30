@@ -1,11 +1,11 @@
-import { and, count, eq, gt, isNull } from "drizzle-orm";
+import { and, count, eq, gt, inArray, isNull } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { billingEvents, documents, invitations, memberships, organizations, subscriptions } from "../db/schema";
+import { billingEvents, documents, entities, invitations, memberships, organizations, subscriptions } from "../db/schema";
 import { billingAccess, planLimits, trialEndFrom, type SubscriptionSnapshot, type SubscriptionStatus } from "../domain/billing";
 import { findCommercialPlan, type BillingCurrency, type CommercialPlanId } from "../domain/commercial-plans";
 
 export class BillingLimitError extends Error {
-  constructor(public reason: "readonly" | "documents" | "members") {
+  constructor(public reason: "readonly" | "documents" | "members" | "companies") {
     super(reason);
   }
 }
@@ -38,7 +38,11 @@ export async function readBillingUsage<T extends PgQueryResultHKT>(
   const [pending] = await db.select({ value: count() }).from(invitations)
     .where(and(eq(invitations.organizationId, organizationId),
       eq(invitations.status, "pending"), gt(invitations.expiresAt, now)));
-  return { documents: docs.value, members: members.value, pendingInvitations: pending.value };
+  // "Empresa" para o limite do plano: entidade Empresa/Filial da organização
+  // (escritório de contabilidade separa clientes assim). Outros kinds livres.
+  const [companies] = await db.select({ value: count() }).from(entities)
+    .where(and(eq(entities.organizationId, organizationId), inArray(entities.kind, ["Empresa", "Filial"])));
+  return { documents: docs.value, members: members.value, pendingInvitations: pending.value, companies: companies.value };
 }
 
 export async function readBillingOverview<T extends PgQueryResultHKT>(
@@ -73,6 +77,19 @@ export async function assertCanCreateDocument<T extends PgQueryResultHKT>(
   if (!limits) return;
   const usage = await readBillingUsage(db, organizationId);
   if (usage.documents >= limits.documents) throw new BillingLimitError("documents");
+}
+
+// Empresa adicional (R$ 19,90/mês no Pro/Business, extraCompanyPrice) ainda
+// não é cobrada na Stripe: nesta etapa o limite do plano barra a criação e o
+// upgrade resolve. Cobrança do adicional entra como item/quantidade depois.
+export async function assertCanCreateCompany<T extends PgQueryResultHKT>(
+  db: PgDatabase<T>, organizationId: string, now = new Date(),
+) {
+  const subscription = await assertBillingWritable(db, organizationId, now);
+  const limits = planLimits(snapshotOf(subscription), now);
+  if (!limits) return;
+  const usage = await readBillingUsage(db, organizationId);
+  if (usage.companies >= limits.companies) throw new BillingLimitError("companies");
 }
 
 // O limite de membros conta membros atuais + convites pendentes não

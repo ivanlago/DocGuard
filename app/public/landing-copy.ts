@@ -159,6 +159,8 @@ export const landingCopy = {
     perMonth: "/ mês",
     members: "Até {count} membros",
     documents: "Até {count} documentos ativos",
+    companies: "Até {count} empresas",
+    extraCompany: "Empresa adicional por R$ 19,90/mês",
     cta: "Começar grátis",
     allPlans: "Ver todos os planos",
   },

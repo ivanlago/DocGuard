@@ -45,7 +45,7 @@ it("cadastro persiste plano escolhido e abre trial de 14 dias com limites do Pro
   const overview = await readBillingOverview(db, organization.id);
   expect(overview.subscription?.status).toBe("trialing");
   expect(overview.subscription?.plan).toBe("starter");
-  expect(overview.limits).toEqual({ documents: 500, members: 10 });
+  expect(overview.limits).toEqual({ documents: 1000, members: 10, companies: 5 });
   expect(overview.access).toBe("full");
   const days = (overview.subscription!.trialEndsAt!.getTime() - Date.now()) / 86400000;
   expect(days).toBeGreaterThan(13.9);
@@ -56,7 +56,7 @@ it("limite de documentos conta só ativos; arquivar libera espaço", async () =>
   const organization = await createOrganization(db, owner, { ...input, name: "Limite docs", plan: "starter" });
   await setSubscription(organization.id, { status: "active", trialEndsAt: null });
   const rows = await db.insert(documents).values(
-    Array.from({ length: 100 }, (_, index) => ({ organizationId: organization.id, title: "Doc " + index })),
+    Array.from({ length: 200 }, (_, index) => ({ organizationId: organization.id, title: "Doc " + index })),
   ).returning({ id: documents.id });
 
   await expect(mutateWorkspace(db, owner, organization.id, {
@@ -291,4 +291,26 @@ it("empresa legada sem linha de assinatura pode assinar normalmente", async () =
   const env = { AUTH_URL: "https://expirion.cloud", STRIPE_PRICE_STARTER_BRL: "price_starter_brl" };
   await expect(createCheckoutSession(db, owner, organization.id, "starter", stripe, env))
     .resolves.toEqual({ kind: "checkout", url: "https://checkout.stripe.test/session" });
+});
+
+it("limite de empresas conta entidades Empresa/Filial; outros kinds e edição livres", async () => {
+  const organization = await createOrganization(db, owner, { ...input, name: "Limite empresas", plan: "starter" });
+  await setSubscription(organization.id, { status: "active", trialEndsAt: null });
+  const first = await mutateWorkspace(db, owner, organization.id, {
+    action: "entity", name: "Cliente Um", kind: "Empresa",
+  });
+  await expect(mutateWorkspace(db, owner, organization.id, {
+    action: "entity", name: "Cliente Dois", kind: "Filial",
+  })).rejects.toMatchObject({ reason: "companies" });
+  // Outro kind não conta no limite.
+  await expect(mutateWorkspace(db, owner, organization.id, {
+    action: "entity", name: "Fornecedor X", kind: "Fornecedor",
+  })).resolves.toBeTruthy();
+  // Editar a existente não barra.
+  await expect(mutateWorkspace(db, owner, organization.id, {
+    action: "entity", id: first, name: "Cliente Um Renomeado", kind: "Empresa",
+  })).resolves.toBe(first);
+  const overview = await readBillingOverview(db, organization.id);
+  expect(overview.usage.companies).toBe(1);
+  expect(overview.limits).toEqual({ documents: 200, members: 3, companies: 1 });
 });

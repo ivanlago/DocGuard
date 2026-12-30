@@ -44,7 +44,7 @@ async function saveChanges(organizationId: string, section: Section, form: FormD
     saved = await mutateWorkspace(getDatabase(), user.id, organizationId, raw);
   } catch (error) {
     if (error instanceof BillingLimitError) {
-      redirect(page + "?resultado=" + (error.reason === "documents" ? "limite-documentos" : "somente-leitura"));
+      redirect(page + "?resultado=" + (error.reason === "documents" ? "limite-documentos" : error.reason === "companies" ? "limite-empresas" : "somente-leitura"));
     }
     const duplicate = error instanceof Error && (error.cause as { code?: string } | undefined)?.code === "23505";
     if (error instanceof ZodError || error instanceof WorkspaceInputError || duplicate) {
@@ -279,11 +279,13 @@ export default async function OrganizationSection({ params, searchParams }: { pa
             ? <p className="muted">{fillCopy(t.billing.usageWithLimits, {
                 documents: num(billing.usage.documents), documentLimit: num(billing.limits.documents),
                 members: num(billing.usage.members), memberLimit: num(billing.limits.members),
+                companies: num(billing.usage.companies), companyLimit: num(billing.limits.companies),
                 pending: billing.usage.pendingInvitations > 0
                   ? plural(billing.usage.pendingInvitations, t.billing.pendingInvitationsOne, t.billing.pendingInvitationsOther) : "",
               })}</p>
             : <p className="muted">{fillCopy(t.billing.usage, {
                 documents: num(billing.usage.documents), members: num(billing.usage.members),
+                companies: num(billing.usage.companies),
               })}</p>}
           {!can(role, "billing")
             ? <p className="muted">{t.billing.ownerOnly}</p>
@@ -414,5 +416,5 @@ export default async function OrganizationSection({ params, searchParams }: { pa
   });
   if (!screen) notFound();
   const t = getSectionsCopy(screen.locale);
-  return <Shell organization={screen.organization} section={section} role={screen.role} productsEnabled={screen.productsEnabled}>{search.resultado === "limite-documentos" && <p className="card panel" role="alert">{t.result.documentLimit}</p>}{search.resultado === "somente-leitura" && <p className="card panel" role="alert">{t.result.readOnly}</p>}{search.resultado === "erro" && <p className="card panel" role="alert">{section === "produtos" ? t.product.error : t.result.error}</p>}{search.resultado === "salvo" && <p className="card panel" role="status">{t.product.saved}</p>}{screen.content}</Shell>;
+  return <Shell organization={screen.organization} section={section} role={screen.role} productsEnabled={screen.productsEnabled}>{search.resultado === "limite-documentos" && <p className="card panel" role="alert">{t.result.documentLimit}</p>}{search.resultado === "limite-empresas" && <p className="card panel" role="alert">{t.result.companyLimit}</p>}{search.resultado === "somente-leitura" && <p className="card panel" role="alert">{t.result.readOnly}</p>}{search.resultado === "erro" && <p className="card panel" role="alert">{section === "produtos" ? t.product.error : t.result.error}</p>}{search.resultado === "salvo" && <p className="card panel" role="status">{t.product.saved}</p>}{screen.content}</Shell>;
 }

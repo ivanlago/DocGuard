@@ -108,15 +108,15 @@ const ptBR = {
         ul: [
           [
             { strong: "Starter:" },
-            " R$ 49,90/mês (US$ 12/mês ou € 12/mês) — até 100 documentos e 3 membros.",
+            " R$ 49,90/mês (US$ 12/mês ou € 12/mês) — até 200 documentos, 1 empresa e 3 membros.",
           ],
           [
             { strong: "Pro:" },
-            " R$ 149,90/mês (US$ 39/mês ou € 39/mês) — até 500 documentos e 10 membros.",
+            " R$ 149,90/mês (US$ 39/mês ou € 39/mês) — até 1.000 documentos, 5 empresas e 10 membros, com empresa adicional a R$ 19,90/mês.",
           ],
           [
             { strong: "Business:" },
-            " R$ 399,90/mês (US$ 99/mês ou € 99/mês) — até 2.500 documentos e 30 membros.",
+            " R$ 399,90/mês (US$ 99/mês ou € 99/mês) — até 5.000 documentos, 20 empresas e 30 membros, com empresa adicional a R$ 19,90/mês.",
           ],
         ],
       },
@@ -738,15 +738,15 @@ const en: LegalCopy = {
         ul: [
           [
             { strong: "Starter:" },
-            " R$49.90/month (US$12/month or €12/month) — up to 100 documents and 3 members.",
+            " R$49.90/month (US$12/month or €12/month) — up to 200 documents, 1 company and 3 members.",
           ],
           [
             { strong: "Pro:" },
-            " R$149.90/month (US$39/month or €39/month) — up to 500 documents and 10 members.",
+            " R$149.90/month (US$39/month or €39/month) — up to 1,000 documents, 5 companies and 10 members, with additional companies at US$ 5/month.",
           ],
           [
             { strong: "Business:" },
-            " R$399.90/month (US$99/month or €99/month) — up to 2,500 documents and 30 members.",
+            " R$399.90/month (US$99/month or €99/month) — up to 5,000 documents, 20 companies and 30 members, with additional companies at US$ 5/month.",
           ],
         ],
       },
@@ -1372,15 +1372,15 @@ const es: LegalCopy = {
         ul: [
           [
             { strong: "Starter:" },
-            " R$ 49,90/mes (US$ 12/mes o € 12/mes) — hasta 100 documentos y 3 miembros.",
+            " R$ 49,90/mes (US$ 12/mes o € 12/mes) — hasta 200 documentos, 1 empresa y 3 miembros.",
           ],
           [
             { strong: "Pro:" },
-            " R$ 149,90/mes (US$ 39/mes o € 39/mes) — hasta 500 documentos y 10 miembros.",
+            " R$ 149,90/mes (US$ 39/mes o € 39/mes) — hasta 1.000 documentos, 5 empresas y 10 miembros, con empresa adicional a US$ 5/mes.",
           ],
           [
             { strong: "Business:" },
-            " R$ 399,90/mes (US$ 99/mes o € 99/mes) — hasta 2.500 documentos y 30 miembros.",
+            " R$ 399,90/mes (US$ 99/mes o € 99/mes) — hasta 5.000 documentos, 20 empresas y 30 miembros, con empresa adicional a US$ 5/mes.",
           ],
         ],
       },
