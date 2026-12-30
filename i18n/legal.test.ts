@@ -66,9 +66,9 @@ describe("textos legais en/es", () => {
 
   it("preços, limites e prazos dos Termos são os mesmos nos três idiomas", () => {
     const expected: Record<string, string[]> = {
-      "pt-BR": ["49,90", "149,90", "399,90", "100 documentos", "500 documentos", "2.500 documentos", "14 dias", "carência de 7 dias", "12 meses"],
-      en: ["49.90", "149.90", "399.90", "100 documents", "500 documents", "2,500 documents", "14-day", "7-day grace", "12 months"],
-      es: ["49,90", "149,90", "399,90", "100 documentos", "500 documentos", "2.500 documentos", "14 días", "gracia de 7 días", "12 meses"],
+      "pt-BR": ["49,90", "149,90", "399,90", "200 documentos", "1.000 documentos", "5.000 documentos", "empresa adicional a R$ 19,90", "14 dias", "carência de 7 dias", "12 meses"],
+      en: ["49.90", "149.90", "399.90", "200 documents", "1,000 documents", "5,000 documents", "14-day", "7-day grace", "12 months"],
+      es: ["49,90", "149,90", "399,90", "200 documentos", "1.000 documentos", "5.000 documentos", "empresa adicional a US$ 5", "14 días", "gracia de 7 días", "12 meses"],
     };
     for (const locale of ["pt-BR", "en", "es"] as const) {
       const text = docText(locale, "terms");

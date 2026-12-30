@@ -91,7 +91,7 @@ export function effectivePlan(subscription: SubscriptionSnapshot | null | undefi
 
 export function planLimits(subscription: SubscriptionSnapshot | null | undefined, now = new Date()) {
   const plan = effectivePlan(subscription, now);
-  return plan ? { documents: plan.documents, members: plan.members } : null;
+  return plan ? { documents: plan.documents, members: plan.members, companies: plan.companies } : null;
 }
 
 export const subscriptionStatusLabels: Record<SubscriptionStatus, string> = {

@@ -5,7 +5,7 @@ import { auditEvents, categories, contracts, documentNotices, documentRequests, 
 import { defaultDocumentAlertDays, documentAlertDayOptions } from "./document-notices";
 import { documentStatus, localDate } from "../domain/document-status";
 import { alertResponsibleRoles, rolesWith, type MemberRole, type PermissionAction } from "../domain/permissions";
-import { assertBillingWritable, assertCanCreateDocument } from "./billing";
+import { assertBillingWritable, assertCanCreateCompany, assertCanCreateDocument } from "./billing";
 
 export const entityKinds = ["Empresa", "Filial", "Colaborador", "Fornecedor", "Veículo", "Equipamento", "Imóvel"] as const;
 const title = z.string().trim().min(2).max(160);
@@ -132,6 +132,9 @@ export async function mutateWorkspace<T extends PgQueryResultHKT>(
           .returning({ id: documents.id })).map(({ id }) => id);
         break;
       case "entity": {
+        if (!input.id && (input.kind === "Empresa" || input.kind === "Filial")) {
+          await assertCanCreateCompany(tx, organizationId, now);
+        }
         const values = { name: input.name, kind: input.kind };
         const [row] = input.id
           ? await tx.update(entities).set({ ...values, updatedAt: now })
