@@ -24,7 +24,7 @@ section[id]{scroll-margin-top:20px}
 /* Hero da landing: painel em código (sem texto em imagem), traduzível. */
 .hero{--hero-accent:#00e7da;position:relative;overflow:hidden;background:radial-gradient(ellipse at 3% 115%,#008b88 0,transparent 29%),radial-gradient(ellipse at 95% -10%,#0f766e66 0,transparent 45%),#031d2d}
 .hero-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(32px,4vw,64px);align-items:center;padding-block:clamp(48px,5vw,80px) clamp(56px,6vw,96px)}
-.eyebrow{color:var(--hero-accent);font-weight:700;font-size:clamp(.88rem,1.2vw,1.05rem);margin:0}
+.eyebrow{color:#9fd8d2;font-weight:500;font-size:clamp(.88rem,1.2vw,1.05rem);margin:0}
 .hero h1{font-size:clamp(2.25rem,4vw,3.9rem);font-weight:850;line-height:1.01;letter-spacing:-.045em;margin:20px 0 22px;text-wrap:balance}
 .hero .lead{color:#e2e8f0;font-size:clamp(1.05rem,1.5vw,1.35rem);line-height:1.45;max-width:52ch;margin-bottom:28px}
 .hero .hero-actions{gap:clamp(16px,2.2vw,32px)}
@@ -65,7 +65,7 @@ section[id]{scroll-margin-top:20px}
 .hero-alert-card{position:absolute;inset-inline-start:-18px;bottom:0;display:flex;gap:12px;align-items:flex-start;max-width:min(380px,92%);background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 44px #0000004d;padding:14px 16px}
 .hero-alert-card>span:last-child{display:grid;gap:1px}
 .hero-alert-card small{color:var(--muted)}
-.hero-alert-card small:first-child{color:var(--teal);font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:.72rem}
+.hero-alert-card small:first-child{color:var(--teal);font-weight:700;letter-spacing:0;font-size:.72rem}
 .hero-alert-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:10px;background:#ccfbf1;color:var(--teal)}
 /* Hero desktop cabe no viewport inicial: medidas verticais em vh (com teto),
    para provas e cartão de alerta não ficarem abaixo da dobra. Mobile intacto. */

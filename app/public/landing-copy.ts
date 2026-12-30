@@ -27,7 +27,7 @@ export const landingCopy = {
     badge: "Para empresas que não podem perder um prazo",
     title: "Nenhum vencimento importante passa despercebido",
     subtitle:
-      "Alvarás, licenças, certidões, contratos e lotes de medicamentos em um só painel — com alertas antes de cada vencimento, para a sua equipe agir a tempo.",
+      "Alvarás, licenças, certidões, contratos e lotes de medicamentos em um só painel, com alertas antes de cada vencimento, para a sua equipe agir a tempo.",
     primaryCta: "Começar grátis",
     secondaryCta: "Ver demonstração",
     proof: [
@@ -90,7 +90,7 @@ export const landingCopy = {
       {
         id: "visible",
         title: "Prazos visíveis",
-        text: "O que já venceu, o que vence nos próximos dias e o que está em dia, numa visão só — por empresa, responsável ou situação.",
+        text: "O que já venceu, o que vence nos próximos dias e o que está em dia, numa visão só: por empresa, responsável ou situação.",
       },
       {
         id: "alerts",
@@ -107,7 +107,7 @@ export const landingCopy = {
   howItWorks: {
     heading: "Como funciona",
     steps: [
-      "Cadastre os itens — documentos ou lotes — e as datas de vencimento.",
+      "Cadastre os itens (documentos ou lotes) e as datas de vencimento.",
       "Confirme as informações e quem deve ser avisado de cada prazo.",
       "Acompanhe no painel e receba os alertas antes de cada vencimento.",
     ],
@@ -119,7 +119,7 @@ export const landingCopy = {
   },
   segments: {
     heading: "Para equipes que lidam com vencimentos",
-    intro: "O mesmo painel serve para operações bem diferentes — muda o que você cadastra.",
+    intro: "O mesmo painel serve para operações bem diferentes: muda o que você cadastra.",
     items: [
       {
         id: "health",
