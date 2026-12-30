@@ -270,7 +270,7 @@ const en: LandingCopy = {
     },
   },
   footer: {
-    brand: "Expirion, made by ISL Digital in Salvador, Brazil · contato@expirion.cloud",
+    brand: "Expirion, made by ISL Digital · contato@expirion.cloud",
     terms: "Terms of Use",
     privacy: "Privacy Policy",
     dataDeletion: "Data deletion",
@@ -529,7 +529,7 @@ const es: LandingCopy = {
     },
   },
   footer: {
-    brand: "Expirion, hecho por ISL Digital en Salvador, Brasil · contato@expirion.cloud",
+    brand: "Expirion, hecho por ISL Digital · contato@expirion.cloud",
     terms: "Términos de Uso",
     privacy: "Política de Privacidad",
     dataDeletion: "Eliminación de datos",
