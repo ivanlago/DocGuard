@@ -5,7 +5,6 @@ import {
   Building2,
   CalendarCheck,
   Check,
-  CircleDot,
   CirclePlay,
   Files,
   HardHat,
@@ -41,7 +40,7 @@ export function LandingPage({ locale = "pt-BR" }: { locale?: Locale }) {
       <section className="hero">
         <div className="wrap hero-grid">
           <div className="hero-copy">
-            <p className="eyebrow"><CircleDot size={19} aria-hidden="true" /> {copy.hero.badge}</p>
+            <p className="eyebrow">{copy.hero.badge}</p>
             <h1>{copy.hero.title}</h1>
             <p className="lead">{copy.hero.subtitle}</p>
             <div className="hero-actions">

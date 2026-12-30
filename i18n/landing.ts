@@ -29,7 +29,7 @@ const en: LandingCopy = {
     badge: "For companies that cannot miss a deadline",
     title: "No important expiry date slips by unnoticed",
     subtitle:
-      "Permits, licenses, certificates, contracts and medication batches in one dashboard — with alerts before every expiry date, so your team can act in time.",
+      "Permits, licenses, certificates, contracts and medication batches in one dashboard, with alerts before every expiry date, so your team can act in time.",
     primaryCta: "Start free",
     secondaryCta: "See the demo",
     proof: [
@@ -92,7 +92,7 @@ const en: LandingCopy = {
       {
         id: "visible",
         title: "Deadlines in plain sight",
-        text: "What has expired, what expires in the next few days and what is up to date, in a single view — by company, assignee or status.",
+        text: "What has expired, what expires in the next few days and what is up to date, in a single view: by company, assignee or status.",
       },
       {
         id: "alerts",
@@ -109,7 +109,7 @@ const en: LandingCopy = {
   howItWorks: {
     heading: "How it works",
     steps: [
-      "Register the items — documents or batches — and their expiry dates.",
+      "Register the items (documents or batches) and their expiry dates.",
       "Confirm the details and who should be notified about each deadline.",
       "Track everything on the dashboard and get alerts before each expiry date.",
     ],
@@ -121,7 +121,7 @@ const en: LandingCopy = {
   },
   segments: {
     heading: "For teams that deal with expiry dates",
-    intro: "The same dashboard serves very different operations — what changes is what you register.",
+    intro: "The same dashboard serves very different operations: what changes is what you register.",
     items: [
       {
         id: "health",
@@ -288,7 +288,7 @@ const es: LandingCopy = {
     badge: "Para empresas que no pueden perder un plazo",
     title: "Ningún vencimiento importante pasa desapercibido",
     subtitle:
-      "Licencias, permisos, certificados, contratos y lotes de medicamentos en un solo panel — con alertas antes de cada vencimiento, para que tu equipo actúe a tiempo.",
+      "Licencias, permisos, certificados, contratos y lotes de medicamentos en un solo panel, con alertas antes de cada vencimiento, para que tu equipo actúe a tiempo.",
     primaryCta: "Empezar gratis",
     secondaryCta: "Ver la demostración",
     proof: [
@@ -351,7 +351,7 @@ const es: LandingCopy = {
       {
         id: "visible",
         title: "Plazos a la vista",
-        text: "Lo que ya venció, lo que vence en los próximos días y lo que está al día, en una sola vista — por empresa, responsable o estado.",
+        text: "Lo que ya venció, lo que vence en los próximos días y lo que está al día, en una sola vista: por empresa, responsable o estado.",
       },
       {
         id: "alerts",
@@ -368,7 +368,7 @@ const es: LandingCopy = {
   howItWorks: {
     heading: "Cómo funciona",
     steps: [
-      "Registra los elementos — documentos o lotes — y las fechas de vencimiento.",
+      "Registra los elementos (documentos o lotes) y las fechas de vencimiento.",
       "Confirma la información y quién debe ser avisado de cada plazo.",
       "Sigue todo en el panel y recibe los alertas antes de cada vencimiento.",
     ],
@@ -380,7 +380,7 @@ const es: LandingCopy = {
   },
   segments: {
     heading: "Para equipos que lidian con vencimientos",
-    intro: "El mismo panel sirve para operaciones muy distintas — cambia lo que registras.",
+    intro: "El mismo panel sirve para operaciones muy distintas: cambia lo que registras.",
     items: [
       {
         id: "health",
