@@ -105,7 +105,7 @@ export const landingCopy = {
     ],
   },
   howItWorks: {
-    heading: "Como funciona",
+    heading: "Do cadastro ao alerta, em três passos",
     steps: [
       "Cadastre os itens (documentos ou lotes) e as datas de vencimento.",
       "Confirme as informações e quem deve ser avisado de cada prazo.",
@@ -154,7 +154,7 @@ export const landingCopy = {
     ],
   },
   pricing: {
-    heading: "Planos para cada tamanho de operação",
+    heading: "Quanto custa não perder um prazo",
     intro: "Comece com 14 dias de teste grátis, sem cartão de crédito. Assine só se fizer sentido.",
     perMonth: "/ mês",
     members: "Até {count} membros",
@@ -163,7 +163,7 @@ export const landingCopy = {
     allPlans: "Ver todos os planos",
   },
   faq: {
-    heading: "Perguntas frequentes",
+    heading: "Perguntas de quem controla prazos",
     items: [
       {
         question: "Por quais canais chegam os alertas e com quanta antecedência?",
@@ -202,7 +202,7 @@ export const landingCopy = {
     ],
   },
   finalCta: {
-    heading: "Comece a organizar os vencimentos da sua empresa",
+    heading: "Coloque o próximo vencimento sob controle",
     text: "14 dias de teste grátis, sem cartão de crédito.",
     cta: "Começar grátis",
   },
@@ -271,7 +271,7 @@ export const landingCopy = {
     },
   },
   footer: {
-    brand: "Expirion · ISL Digital",
+    brand: "Expirion, feito pela ISL Digital em Salvador/BA · contato@expirion.cloud",
     terms: "Termos de Uso",
     privacy: "Política de Privacidade",
     dataDeletion: "Exclusão de dados",
