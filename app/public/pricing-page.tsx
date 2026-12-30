@@ -24,7 +24,7 @@ export function PricingPage({ locale = "pt-BR" }: { locale?: Locale }) {
           <ul>
             <li><Check size={17} aria-hidden="true" /> {formatCopy(copy.pricing.members, { count: formatLandingNumber(plan.members, locale) })}</li>
             <li><Check size={17} aria-hidden="true" /> {formatCopy(copy.pricing.documents, { count: formatLandingNumber(plan.documents, locale) })}</li>
-                <li><Check size={17} aria-hidden="true" /> {formatCopy(copy.pricing.companies, { count: formatLandingNumber(plan.companies, locale) })}</li>{plan.extraCompanyPrice && <li><Check size={17} aria-hidden="true" /> {copy.pricing.extraCompany}</li>}
+                <li><Check size={17} aria-hidden="true" /> {plan.companies === 1 ? copy.pricing.companiesOne : formatCopy(copy.pricing.companies, { count: formatLandingNumber(plan.companies, locale) })}</li>{plan.extraCompanyPrice && <li><Check size={17} aria-hidden="true" /> {copy.pricing.extraCompany}</li>}
           </ul>
           <Link className="button" href={localizedPath(locale, registrationPath("/cadastro", plan.id))}>{copy.pricing.cta} <ArrowRight size={17} aria-hidden="true" /></Link>
         </article>)}
