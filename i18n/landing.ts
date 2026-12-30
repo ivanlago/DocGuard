@@ -107,7 +107,7 @@ const en: LandingCopy = {
     ],
   },
   howItWorks: {
-    heading: "How it works",
+    heading: "From registration to alert, in three steps",
     steps: [
       "Register the items (documents or batches) and their expiry dates.",
       "Confirm the details and who should be notified about each deadline.",
@@ -156,7 +156,7 @@ const en: LandingCopy = {
     ],
   },
   pricing: {
-    heading: "Plans for every operation size",
+    heading: "What it costs to never miss a deadline",
     intro: "Start with a 14-day free trial, no credit card. Subscribe only if it makes sense.",
     perMonth: "/ month",
     members: "Up to {count} members",
@@ -165,7 +165,7 @@ const en: LandingCopy = {
     allPlans: "See all plans",
   },
   faq: {
-    heading: "Frequently asked questions",
+    heading: "Questions from people who track deadlines",
     items: [
       {
         question: "How do alerts arrive, and how far in advance?",
@@ -203,7 +203,7 @@ const en: LandingCopy = {
     ],
   },
   finalCta: {
-    heading: "Start organizing your company's expiry dates",
+    heading: "Put the next expiry date under control",
     text: "14-day free trial, no credit card.",
     cta: "Start free",
   },
@@ -270,7 +270,7 @@ const en: LandingCopy = {
     },
   },
   footer: {
-    brand: "Expirion · ISL Digital",
+    brand: "Expirion, made by ISL Digital in Salvador, Brazil · contato@expirion.cloud",
     terms: "Terms of Use",
     privacy: "Privacy Policy",
     dataDeletion: "Data deletion",
@@ -366,7 +366,7 @@ const es: LandingCopy = {
     ],
   },
   howItWorks: {
-    heading: "Cómo funciona",
+    heading: "Del registro a la alerta, en tres pasos",
     steps: [
       "Registra los elementos (documentos o lotes) y las fechas de vencimiento.",
       "Confirma la información y quién debe ser avisado de cada plazo.",
@@ -415,7 +415,7 @@ const es: LandingCopy = {
     ],
   },
   pricing: {
-    heading: "Planes para cada tamaño de operación",
+    heading: "Cuánto cuesta no perder un plazo",
     intro: "Empieza con 14 días de prueba gratis, sin tarjeta de crédito. Suscríbete solo si tiene sentido.",
     perMonth: "/ mes",
     members: "Hasta {count} miembros",
@@ -424,7 +424,7 @@ const es: LandingCopy = {
     allPlans: "Ver todos los planes",
   },
   faq: {
-    heading: "Preguntas frecuentes",
+    heading: "Preguntas de quien controla plazos",
     items: [
       {
         question: "¿Por qué canales llegan los alertas y con cuánta anticipación?",
@@ -462,7 +462,7 @@ const es: LandingCopy = {
     ],
   },
   finalCta: {
-    heading: "Empieza a organizar los vencimientos de tu empresa",
+    heading: "Pon el próximo vencimiento bajo control",
     text: "14 días de prueba gratis, sin tarjeta de crédito.",
     cta: "Empezar gratis",
   },
@@ -529,7 +529,7 @@ const es: LandingCopy = {
     },
   },
   footer: {
-    brand: "Expirion · ISL Digital",
+    brand: "Expirion, hecho por ISL Digital en Salvador, Brasil · contato@expirion.cloud",
     terms: "Términos de Uso",
     privacy: "Política de Privacidad",
     dataDeletion: "Eliminación de datos",
